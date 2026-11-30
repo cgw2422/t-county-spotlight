@@ -16,6 +16,8 @@ import {
   type LatLng, type PublicDisplay,
 } from "@/lib/lights/shared";
 import type { MapPoint } from "./map";
+import { LightSchedulePanel, LightStatusBadge, useNyClock } from "./schedule-view";
+import { momentFromLocal, operatingTonight, scheduleIsEmpty, scheduledAt, type NyMoment } from "@/lib/lights/schedule";
 
 const LightsMap = dynamic(() => import("./map").then((m) => m.LightsMap), { ssr: false, loading: () => <div className="h-[60vh] w-full animate-pulse rounded-2xl bg-slate-100" /> });
 
@@ -129,8 +131,8 @@ function useTour(season: number, initialShared: string[]) {
 
 // ───────────── display card ─────────────
 
-function DisplayCard({ d, selected, inTour, onTour, onSelect, onShowMap }: {
-  d: PublicDisplay; selected: boolean; inTour: boolean; onTour: () => void; onSelect: () => void; onShowMap: () => void;
+function DisplayCard({ d, at, selected, inTour, onTour, onSelect, onShowMap }: {
+  d: PublicDisplay; at: NyMoment; selected: boolean; inTour: boolean; onTour: () => void; onSelect: () => void; onShowMap: () => void;
 }) {
   const dates = formatDateRange(d.startDate, d.endDate);
   return (
@@ -146,11 +148,12 @@ function DisplayCard({ d, selected, inTour, onTour, onSelect, onShowMap }: {
           <h3 className="mt-1 font-display text-lg font-bold leading-snug text-navy-900"><Link href={lightHref(d)} className="hover:underline">{d.name}</Link></h3>
           <p className="mt-1 text-sm text-slate-600">{d.address}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            <LightStatusBadge d={d} at={at} />
             <span className={d.admission === "paid" ? "badge-amber" : "badge-green"}>{ADMISSION_LABEL[d.admission]}</span>
-            {d.hours && <span className="badge-gray">{d.hours}</span>}
             {dates && <span className="badge-gray">{dates}</span>}
             {d.radioFrequency && <span className="badge-blue"><Radio className="h-3 w-3" /> {d.radioFrequency}</span>}
           </div>
+          <div onClick={(e) => e.stopPropagation()}><LightSchedulePanel d={d} at={at} compact /></div>
           <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-700">{d.description}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={onTour} aria-pressed={inTour} data-testid="tour-toggle"
@@ -173,9 +176,18 @@ function DisplayCard({ d, selected, inTour, onTour, onSelect, onShowMap }: {
 
 const FILTER_ALL = "";
 
-export function LightsGuide({ displays, season, siteUrl, communities, initialTour, newsletter }: {
+type When = "" | "now" | "tonight" | "at";
+
+export function LightsGuide({ displays, season, siteUrl, communities, initialTour, newsletter, serverNow }: {
   displays: PublicDisplay[]; season: number; siteUrl: string; communities: string[]; initialTour: string[]; newsletter?: React.ReactNode;
+  /** Server time (ISO) so the first render matches; statuses then follow the visitor's clock in New York time. */
+  serverNow: string;
 }) {
+  const now = useNyClock(serverNow);
+  const [when, setWhen] = useState<When>("");
+  const [atLocal, setAtLocal] = useState("");
+  const [confirmedOnly, setConfirmedOnly] = useState(false);
+  const [visit, setVisit] = useState("");
   const [view, setView] = useState<"list" | "map">("list");
   const [q, setQ] = useState("");
   const [community, setCommunity] = useState(FILTER_ALL);
@@ -213,9 +225,20 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
   }, [displays.length]);
   useEffect(() => { if (sharedIds.length) setTourOpen(true); }, [sharedIds.length]); // eslint-disable-line react-hooks/set-state-in-effect
 
+  const atMoment = when === "at" ? momentFromLocal(atLocal) : null;
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
+    // Time filters use the posted schedule. Displays without confirmed hours stay in (marked "Hours Not Confirmed")
+    // unless the visitor asks for confirmed hours only.
+    const timeOk = (d: PublicDisplay): boolean | null => {
+      if (when === "now") return scheduledAt(d.schedule, d, now);
+      if (when === "tonight") return operatingTonight(d.schedule, d, now);
+      if (when === "at") return atMoment ? scheduledAt(d.schedule, d, atMoment) : true;
+      return scheduleIsEmpty(d.schedule) ? null : true;
+    };
+    const known = new Map(displays.map((d) => [d.id, timeOk(d)]));
     const list = displays.filter((d) =>
+      known.get(d.id) !== false && (!confirmedOnly || known.get(d.id) === true) &&
       (!community || d.community === community) && (!category || d.category === category)
       && (!admission || (admission === "free" ? d.admission !== "paid" : d.admission === "paid"))
       && (!favOnly || favIds.has(d.id))
@@ -225,13 +248,17 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
       loved: (a, b) => b.loveCount - a.loveCount || a.name.localeCompare(b.name),
       name: (a, b) => a.name.localeCompare(b.name),
     };
-    return list.sort(cmp[sort]);
-  }, [displays, q, community, category, admission, favOnly, favIds, sort]);
+    const timed = when !== "";
+    return list.sort((a, b) => (timed ? Number(known.get(b.id) === true) - Number(known.get(a.id) === true) : 0) || cmp[sort](a, b));
+  }, [displays, q, community, category, admission, favOnly, favIds, sort, when, now, atMoment?.date, atMoment?.minutes, confirmedOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const favorites = useMemo(() => [...displays].filter((d) => d.loveCount > 0).sort((a, b) => b.loveCount - a.loveCount || a.name.localeCompare(b.name)).slice(0, 5), [displays]);
   const points: MapPoint[] = useMemo(() => filtered.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, name: d.name, emoji: CATEGORY_EMOJI[d.category], featured: d.featured })), [filtered]);
   const fitKey = filtered.map((d) => d.id).join(",");
-  const active = [community, category, admission].filter(Boolean).length + (favOnly ? 1 : 0) + (q ? 1 : 0);
-  const clear = () => { setQ(""); setCommunity(FILTER_ALL); setCategory(FILTER_ALL); setAdmission(FILTER_ALL); setFavOnly(false); };
+  const active = [community, category, admission, when].filter(Boolean).length + (favOnly ? 1 : 0) + (q ? 1 : 0) + (confirmedOnly ? 1 : 0);
+  const clear = () => { setQ(""); setCommunity(FILTER_ALL); setCategory(FILTER_ALL); setAdmission(FILTER_ALL); setFavOnly(false); setWhen(""); setAtLocal(""); setConfirmedOnly(false); };
+  const visitAt = momentFromLocal(visit);
+  const visitCheck = (d: PublicDisplay) => (visitAt ? scheduledAt(d.schedule, d, visitAt) : undefined);
+  const visitProblems = visitAt ? tourStops.filter((d) => visitCheck(d) === false).length : 0;
   const toggleTour = (id: string) => setStops((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const move = (i: number, dir: -1 | 1) => setStops((s) => { const n = [...s]; const j = i + dir; if (j < 0 || j >= n.length) return s; [n[i], n[j]] = [n[j], n[i]]; return n; });
   const select = (id: string) => {
@@ -264,7 +291,7 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
       )}
       {filtered.map((d, i) => (
         <div key={d.id} className="space-y-4">
-          <DisplayCard d={d} selected={selected === d.id} inTour={stops.includes(d.id)} onTour={() => toggleTour(d.id)} onSelect={() => setSelected(d.id)} onShowMap={() => { setSelected(d.id); setView("map"); }} />
+          <DisplayCard d={d} at={now} selected={selected === d.id} inTour={stops.includes(d.id)} onTour={() => toggleTour(d.id)} onSelect={() => setSelected(d.id)} onShowMap={() => { setSelected(d.id); setView("map"); }} />
           {i === 5 && newsletter && <div data-testid="lights-newsletter">{newsletter}</div>}
         </div>
       ))}
@@ -319,7 +346,11 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
             <SlidersHorizontal className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Filters</span>{active ? ` (${active})` : ""}
           </button>
         </div>
-        <div className={cn("mt-3 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid lg:grid-cols-6", showFilters ? "grid" : "hidden")} data-testid="lights-filters">
+        <div className={cn("mt-3 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid", showFilters ? "grid" : "hidden")} data-testid="lights-filters">
+          <select aria-label="When" value={when} onChange={(e) => setWhen(e.target.value as When)} className={select_} data-testid="filter-when">
+            <option value="">Any time</option><option value="now">Lights on now</option><option value="tonight">Operating tonight</option><option value="at">Pick a date and time…</option>
+          </select>
+          {when === "at" && <input type="datetime-local" aria-label="Date and time" value={atLocal} onChange={(e) => setAtLocal(e.target.value)} className={select_} data-testid="filter-at" />}
           <select aria-label="Community" value={community} onChange={(e) => setCommunity(e.target.value)} className={select_} data-testid="filter-community">
             <option value="">All communities</option>{communities.map((c) => <option key={c}>{c}</option>)}
           </select>
@@ -335,9 +366,12 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
           <label className="col-span-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-navy-900 sm:col-span-1">
             <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} className="h-4 w-4" data-testid="filter-favorites" /> My favorites
           </label>
+          <label className="col-span-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-navy-900 sm:col-span-1">
+            <input type="checkbox" checked={confirmedOnly} onChange={(e) => setConfirmedOnly(e.target.checked)} className="h-4 w-4" data-testid="filter-confirmed" /> Confirmed hours only
+          </label>
           {active > 0 && <button type="button" onClick={clear} className="min-h-11 text-sm font-semibold text-brand-700 underline">Clear filters</button>}
         </div>
-        <p className="mt-2 text-xs text-slate-500" aria-live="polite" data-testid="lights-count">{filtered.length} of {displays.length} display{displays.length === 1 ? "" : "s"}</p>
+        <p className="mt-2 text-xs text-slate-500" aria-live="polite" data-testid="lights-count">{filtered.length} of {displays.length} display{displays.length === 1 ? "" : "s"}{when && !confirmedOnly ? " · includes displays whose hours aren’t confirmed" : ""}</p>
       </div>
 
 
@@ -378,7 +412,10 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
                     {tourStops.map((d, i) => (
                       <li key={d.id} className="flex items-center gap-2 rounded-xl bg-slate-50 p-2">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-red-600 text-sm font-bold text-white">{i + 1}</span>
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-navy-900">{d.name}</span><span className="block truncate text-xs text-slate-500">{d.address}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-navy-900">{d.name}</span><span className="block truncate text-xs text-slate-500">{d.address}</span>
+                          {visitCheck(d) === false && <span className="block text-xs font-semibold text-red-700" data-testid="tour-stop-warning">Not scheduled to operate then</span>}
+                          {visitCheck(d) === null && <span className="block text-xs font-semibold text-amber-800" data-testid="tour-stop-unconfirmed">Hours not confirmed</span>}
+                          {visitCheck(d) === true && <span className="block text-xs text-hillside-700">Scheduled to be on</span>}</span>
                         <a href={appleDirections(d)} target="_blank" rel="noopener noreferrer" className="hidden text-xs font-semibold text-brand-700 sm:inline">Apple</a>
                         <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label={`Move ${d.name} up`}><ArrowUp className="h-4 w-4" /></button>
                         <button type="button" onClick={() => move(i, 1)} disabled={i === tourStops.length - 1} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label={`Move ${d.name} down`}><ArrowDown className="h-4 w-4" /></button>
@@ -392,6 +429,13 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
                     {miles > 0 && <span className="text-xs text-slate-500" data-testid="tour-distance">About {miles.toFixed(1)} miles in a straight line</span>}
                   </div>
                   {locMsg && <p className="mt-1 text-xs text-slate-500" role="status">{locMsg}</p>}
+                  <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                    <span className="font-semibold text-navy-900">Planned visit (optional)</span>
+                    <input type="datetime-local" value={visit} onChange={(e) => setVisit(e.target.value)} className="input min-h-10 w-auto py-1.5 text-sm" data-testid="tour-visit" />
+                    {visit && <button type="button" onClick={() => setVisit("")} className="text-xs font-semibold text-brand-700 underline">Clear</button>}
+                  </label>
+                  {visitAt && <p className={cn("mt-1 text-xs", visitProblems ? "font-semibold text-red-700" : "text-slate-500")} role="status" data-testid="tour-visit-summary">
+                    {visitProblems ? `${visitProblems} stop${visitProblems === 1 ? " isn’t" : "s aren’t"} scheduled to operate then. ` : ""}Based on posted schedules (Eastern time); lights aren’t guaranteed to be on.</p>}
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     {googleLinks.map((href, i) => (
                       <a key={href} href={href} target="_blank" rel="noopener noreferrer" onClick={() => sendTrack({ type: "light_tour_open" })} className="btn-primary justify-center" data-testid="tour-google">

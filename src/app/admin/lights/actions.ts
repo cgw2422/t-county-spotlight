@@ -9,6 +9,8 @@ import { sanitizePlain } from "@/lib/sanitize";
 import type { ActionState } from "@/components/ui/form-message";
 import { archivePastSeasons, geocodeAddress, getLightsSettings, reactivateForSeason, reconcileLoveCounts, saveLightsSettings, uniqueLightSlug } from "@/lib/lights/server";
 import { ADMISSIONS, CATEGORIES, PERMISSION_STATUSES, STATUSES, publishBlocker } from "@/lib/lights/shared";
+import { scheduleFromForm } from "@/lib/lights/schedule";
+import { Prisma } from "@/generated/prisma/client";
 
 const BASE = "/admin/lights";
 const refresh = () => { revalidatePath(BASE, "layout"); revalidatePath("/lights", "layout"); };
@@ -51,9 +53,11 @@ export async function saveDisplayAction(_: ActionState, fd: FormData): Promise<A
   }
   const start = dateOrNull(fd.get("startDate")), end = dateOrNull(fd.get("endDate"));
   if (start && end && end < start) return { error: "The end date is before the start date." };
+  const sched = scheduleFromForm(get("schedule"), (t) => sanitizePlain(t, 120));
+  if (sched.error) return { error: sched.error };
   const data = {
     name: sanitizePlain(v.name, 120), category: v.category, community: sanitizePlain(v.community, 80), address: sanitizePlain(v.address, 200),
-    description: sanitizePlain(v.description, 4000), hours: sanitizePlain(v.hours, 120) || null, admission: v.admission, admissionDetails: sanitizePlain(v.admissionDetails, 200) || null,
+    description: sanitizePlain(v.description, 4000), hours: sanitizePlain(v.hours, 120) || null, schedule: sched.schedule ?? Prisma.DbNull, admission: v.admission, admissionDetails: sanitizePlain(v.admissionDetails, 200) || null,
     radioFrequency: sanitizePlain(v.radioFrequency, 40) || null, website: httpUrl(v.website), permissionStatus: v.permissionStatus, adminNotes: sanitizePlain(v.adminNotes, 4000) || null,
     season: v.season, photos, latitude: lat, longitude: lng, pinManual: pinManual || (prev?.pinManual ?? false), startDate: start, endDate: end, featured: fd.get("featured") === "on",
     ...(v.permissionStatus !== "unverified" && prev?.permissionStatus !== v.permissionStatus ? { verifiedAt: new Date() } : {}),

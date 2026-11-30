@@ -96,6 +96,88 @@ async function main() {
     assert.match(L.publishBlocker({ ...base, permissionStatus: "confirmed", latitude: null })!, /pin/);
   });
 
+  const H = await import("@/lib/lights/schedule");
+  const week = (spec: Partial<Record<string, [string, string][] | "closed">>) => H.parseSchedule({
+    days: H.EDIT_ORDER.map((day) => { const v = spec[day]; return v === "closed" ? { day, status: "closed", periods: [] } : v ? { day, status: "open", periods: v.map(([open, close]) => ({ open, close })) } : { day, status: "unknown", periods: [] }; }),
+    special: [], weatherDependent: false,
+  })!;
+  const at = (date: string, hm: string) => ({ date, minutes: H.toMin(hm) });
+  const NONE = { startDate: null, endDate: null };
+
+  await test("schedule: parsing drops bad times, sorts periods, keeps old records (null) compatible", () => {
+    assert.equal(H.parseSchedule(null), null);
+    assert.equal(H.parseSchedule("Nightly 5-10"), null, "legacy free-text hours are not a schedule");
+    const s = H.parseSchedule({ days: [{ day: "Mon", status: "open", periods: [{ open: "21:00", close: "23:00" }, { open: "17:00", close: "19:00" }, { open: "x", close: "1" }] }, { day: "Funday", status: "open" }], special: [{ date: "2026-12-24", status: "open", periods: [] }, { date: "2026-12-25", status: "closed" }] })!;
+    assert.deepEqual(s.days[0].periods.map((p) => p.open), ["17:00", "21:00"]);
+    assert.equal(s.days.length, 7);
+    assert.equal(s.days[1].status, "unknown");
+    assert.deepEqual(s.special.map((x) => x.date), ["2026-12-25"], "special hours without times are ignored, not read as closed");
+    assert.ok(H.scheduleIsEmpty(H.emptySchedule()));
+  });
+
+  await test("schedule form input: friendly errors for missing times; empty becomes null; weather notice alone is kept", () => {
+    const e = H.scheduleFromForm(JSON.stringify({ days: [{ day: "Fri", status: "open", periods: [{ open: "17:00", close: "" }] }] }));
+    assert.match(e.error!, /Friday/);
+    assert.match(H.scheduleFromForm(JSON.stringify({ special: [{ date: "2026-12-24", status: "open", periods: [] }] })).error!, /Dec 24/);
+    assert.equal(H.scheduleFromForm(JSON.stringify(H.emptySchedule())).schedule, null);
+    assert.equal(H.scheduleFromForm("").schedule, null);
+    assert.equal(H.scheduleFromForm("{bad").error !== undefined, true);
+    assert.equal(H.scheduleFromForm(JSON.stringify({ ...H.emptySchedule(), weatherDependent: true })).schedule?.weatherDependent, true);
+    const clean = H.scheduleFromForm(JSON.stringify({ special: [{ date: "2026-12-25", status: "closed", note: "<b>Family</b> day" }] }), (t) => t.replace(/<[^>]*>/g, ""));
+    assert.equal(clean.schedule?.special[0].note, "Family day");
+  });
+
+  await test("statuses from the schedule: on now, on tonight, off for tonight, not operating, unconfirmed, season ended", () => {
+    const s = week({ Mon: [["17:00", "22:00"]], Tue: "closed" }); // 2026-11-30 is a Monday
+    assert.equal(H.lightStatus(s, NONE, at("2026-11-30", "18:00")).label, "Lights On Now");
+    assert.equal(H.lightStatus(s, NONE, at("2026-11-30", "18:00")).detail, "Scheduled until 10 PM");
+    assert.equal(H.lightStatus(s, NONE, at("2026-11-30", "16:00")).label, "Lights On Tonight at 5 PM");
+    assert.equal(H.lightStatus(s, NONE, at("2026-11-30", "22:00")).label, "Lights Off for Tonight", "off at the closing minute");
+    assert.equal(H.lightStatus(s, NONE, at("2026-12-01", "18:00")).label, "Not Operating Today");
+    assert.equal(H.lightStatus(s, NONE, at("2026-12-02", "18:00")).label, "Hours Not Confirmed");
+    assert.equal(H.lightStatus(null, NONE, at("2026-12-02", "18:00")).label, "Hours Not Confirmed", "old records without a schedule");
+    assert.equal(H.lightStatus(s, { endDate: "2026-12-31T12:00:00.000Z" }, at("2027-01-02", "18:00")).label, "Season Has Ended");
+    const early = H.lightStatus(s, { startDate: "2026-12-07T12:00:00.000Z" }, at("2026-11-30", "18:00"));
+    assert.equal(early.label, "Not Operating Today"); assert.match(early.detail!, /Dec 7/);
+  });
+
+  await test("past midnight: Friday 6 PM to 1 AM is still on early Saturday; Saturday's own hours start later", () => {
+    const s = week({ Fri: [["18:00", "01:00"]], Sat: [["17:00", "23:00"]] }); // 2026-12-04 is a Friday
+    assert.equal(H.scheduledAt(s, NONE, at("2026-12-04", "23:30")), true);
+    assert.equal(H.scheduledAt(s, NONE, at("2026-12-05", "00:30")), true, "after midnight, Friday's hours");
+    assert.equal(H.lightStatus(s, NONE, at("2026-12-05", "00:30")).detail, "Scheduled until 1 AM");
+    assert.equal(H.scheduledAt(s, NONE, at("2026-12-05", "01:30")), false);
+    assert.equal(H.lightStatus(s, NONE, at("2026-12-05", "01:30")).label, "Lights On Today at 5 PM");
+    assert.equal(H.scheduledAt(s, { endDate: "2026-12-04T12:00:00.000Z" }, at("2026-12-05", "00:30")), true, "the last night runs past midnight");
+  });
+
+  await test("multiple periods a day and special dates (Christmas Eve hours, closed Christmas Day)", () => {
+    const s = week({ Thu: [["17:00", "19:00"], ["20:00", "22:00"]], Fri: [["17:00", "22:00"]] });
+    s.special = [{ date: "2026-12-24", status: "open", periods: [{ open: "16:00", close: "23:59" }], note: "Christmas Eve" }, { date: "2026-12-25", status: "closed", periods: [] }];
+    assert.equal(H.scheduledAt(s, NONE, at("2026-12-03", "19:30")), false, "between the two periods");
+    assert.equal(H.lightStatus(s, NONE, at("2026-12-03", "19:30")).label, "Lights On Tonight at 8 PM");
+    assert.equal(H.scheduledAt(s, NONE, at("2026-12-24", "16:30")), true, "Christmas Eve is a Thursday but has its own hours");
+    assert.equal(H.lightStatus(s, NONE, at("2026-12-25", "18:00")).label, "Not Operating Today", "closed Christmas Day (a Friday)");
+    assert.equal(H.dayText(H.hoursOn(s, "2026-12-03")), "5 PM to 7 PM, 8 PM to 10 PM");
+    assert.equal(H.operatingTonight(s, NONE, at("2026-12-03", "12:00")), true);
+    assert.equal(H.operatingTonight(s, NONE, at("2026-12-02", "12:00")), null, "unknown is not 'no'");
+  });
+
+  await test("weekly summary groups consecutive days; schema.org hours reuse the business helper", () => {
+    const s = week({ Sun: [["17:00", "21:00"]], Mon: [["17:00", "21:00"]], Tue: [["17:00", "21:00"]], Wed: [["17:00", "21:00"]], Thu: [["17:00", "21:00"]], Fri: [["17:00", "23:00"]], Sat: [["17:00", "23:00"]] });
+    assert.deepEqual(H.groupedWeek(s), [{ days: "Sunday through Thursday", hours: "5 PM to 9 PM" }, { days: "Friday and Saturday", hours: "5 PM to 11 PM" }]);
+    const all = week(Object.fromEntries(H.EDIT_ORDER.map((d) => [d, [["17:30", "22:00"]]])) as never);
+    assert.deepEqual(H.groupedWeek(all), [{ days: "Every day", hours: "5:30 PM to 10 PM" }]);
+    assert.deepEqual(H.groupedWeek(null), []);
+    assert.equal(H.toHoursRows(s).length, 7);
+  });
+
+  await test("New York time: a UTC instant maps to the Eastern date and minute (DST aware)", () => {
+    assert.deepEqual(H.nyMoment(new Date("2026-12-01T02:30:00Z")), { date: "2026-11-30", minutes: 21 * 60 + 30 });
+    assert.deepEqual(H.nyMoment(new Date("2026-07-01T02:30:00Z")), { date: "2026-06-30", minutes: 22 * 60 + 30 });
+    assert.deepEqual(H.momentFromLocal("2026-12-24T18:05"), { date: "2026-12-24", minutes: 18 * 60 + 5 });
+  });
+
   const { db } = await import("@/lib/db");
   const S = await import("@/lib/lights/server");
   const { findSaveableTarget, resolveSavedItems } = await import("@/lib/saved");
@@ -172,6 +254,20 @@ async function main() {
       await db.lightDisplay.update({ where: { id: pub.id }, data: { status: "archived" } });
       const [past] = await resolveSavedItems([{ type: "LIGHT_DISPLAY", targetId: pub.id, savedAt: null }]);
       assert.equal(past.statusLabel, "Past season");
+    });
+
+    await test("schedule is stored and returned with public data; displays without one still load", async () => {
+      const sch = H.scheduleFromForm(JSON.stringify(week({ Mon: [["17:00", "22:00"]] }))).schedule!;
+      await mk("sched", { schedule: sch, hours: "Music on the hour" });
+      await mk("legacy", { hours: "Nightly 5-10" });
+      const list = (await S.publicDisplays(season)).filter((d) => d.slug.startsWith(PFX));
+      const withS = list.find((d) => d.slug === PFX + "sched")!;
+      assert.equal(withS.schedule?.days[0].periods[0].open, "17:00");
+      assert.equal(withS.hours, "Music on the hour");
+      const legacy = list.find((d) => d.slug === PFX + "legacy")!;
+      assert.equal(legacy.schedule, null);
+      assert.equal(legacy.hours, "Nightly 5-10", "old free-text hours still shown");
+      await db.lightDisplay.deleteMany({ where: { slug: { in: [PFX + "sched", PFX + "legacy"] } } });
     });
 
     await test("slugs are unique and readable", async () => {

@@ -71,7 +71,7 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
           <p><strong>Be a good neighbor.</strong> {SAFETY_REMINDER}</p>
         </div>
         <LightsGuide
-          displays={displays} season={settings.season} siteUrl={site} communities={communities} initialTour={initialTour}
+          displays={displays} season={settings.season} siteUrl={site} communities={communities} initialTour={initialTour} serverNow={new Date().toISOString()}
         />
         <section className="mt-12 grid gap-4 sm:grid-cols-2">
           <div className="card p-6">

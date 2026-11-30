@@ -3,6 +3,8 @@
  * public display shape, tour route optimization and Google / Apple Maps links. No database or secrets here.
  */
 
+import type { LightSchedule } from "./schedule";
+
 export const LIGHTS_PATH = "/lights/";
 export const lightHref = (d: { slug: string }) => `/lights/${d.slug}/`;
 
@@ -70,6 +72,8 @@ export type PublicDisplay = {
   lat: number; lng: number; description: string; photos: string[]; hours: string | null;
   startDate: string | null; endDate: string | null; admission: Admission; admissionDetails: string | null;
   radioFrequency: string | null; website: string | null; featured: boolean; loveCount: number;
+  /** Structured schedule (null = hours not confirmed); `hours` above is the free-text note. */
+  schedule: LightSchedule | null;
 };
 
 /** The Christmas Lights season for navigation links: November 1 through January 10 (Eastern Time). */

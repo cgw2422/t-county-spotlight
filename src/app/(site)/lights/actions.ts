@@ -14,6 +14,8 @@ import { formAgeSeconds } from "@/lib/garage-sales";
 import type { ActionState } from "@/components/ui/form-message";
 import { geocodeAddress, getLightsSettings, uniqueLightSlug } from "@/lib/lights/server";
 import { ADMISSIONS, CATEGORIES, RELATIONSHIPS } from "@/lib/lights/shared";
+import { scheduleFromForm } from "@/lib/lights/schedule";
+import { Prisma } from "@/generated/prisma/client";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).optional();
 const url = z.string().max(500).optional().transform((v) => {
@@ -69,6 +71,8 @@ export async function submitLightDisplay(_: ActionState, fd: FormData): Promise<
   const v = r.data;
   if (countLinks(v.name) || countLinks(v.description) > 1) return { error: "Please leave links out of the name and description (use the website field).", fieldErrors: { description: "Too many links" } };
   if (v.startDate && v.endDate && v.endDate < v.startDate) return { error: "The end date is before the start date.", fieldErrors: { endDate: "Check the dates" } };
+  const sched = scheduleFromForm(get("schedule"), (t) => sanitizePlain(t, 120));
+  if (sched.error) return { error: sched.error, fieldErrors: { schedule: sched.error } };
   const photos = [...new Set(fd.getAll("photos").map(String).filter(Boolean))];
   if (photos.length > 4) return { error: "You can add up to 4 photos.", fieldErrors: { photos: "Too many" } };
   if (photos.length) {
@@ -83,7 +87,7 @@ export async function submitLightDisplay(_: ActionState, fd: FormData): Promise<
   const d = await db.lightDisplay.create({
     data: {
       slug: await uniqueLightSlug(name, community), name, category: v.category, community, address, latitude: pin?.lat ?? null, longitude: pin?.lng ?? null,
-      description: sanitizePlain(v.description, 2000), photos, hours: sanitizePlain(v.hours, 120) || null,
+      description: sanitizePlain(v.description, 2000), photos, hours: sanitizePlain(v.hours, 120) || null, schedule: sched.schedule ?? Prisma.DbNull,
       startDate: v.startDate ? new Date(`${v.startDate}T12:00:00Z`) : null, endDate: v.endDate ? new Date(`${v.endDate}T12:00:00Z`) : null,
       admission: v.admission, admissionDetails: sanitizePlain(v.admissionDetails, 200) || null, radioFrequency: sanitizePlain(v.radioFrequency, 40) || null, website: v.website,
       status: "pending", season: settings.season, origin: "submission", submitterEmail: v.email, relationship: v.relationship,

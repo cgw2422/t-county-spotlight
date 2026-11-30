@@ -6,13 +6,14 @@ import { FormMessage, type ActionState } from "@/components/ui/form-message";
 import { ResidentPhotoField } from "@/components/public/resident-photo-field";
 import { ADMISSIONS, ADMISSION_LABEL, CATEGORIES, CATEGORY_EMOJI, CATEGORY_LABEL, RELATIONSHIPS, RELATIONSHIP_LABEL } from "@/lib/lights/shared";
 import { submitLightDisplay } from "../actions";
+import { LightHoursEditor } from "@/components/lights/hours-editor";
 
 function Err({ state, name }: { state: ActionState; name: string }) {
   const m = state?.fieldErrors?.[name];
   return m ? <p id={`${name}-err`} className="mt-1 text-sm text-red-600">{m}</p> : null;
 }
 
-export function LightSubmitForm({ communities, stamp }: { communities: string[]; stamp: { t: string; sig: string } }) {
+export function LightSubmitForm({ communities, stamp, season }: { communities: string[]; stamp: { t: string; sig: string }; season: number }) {
   const [state, action, pending] = useActionState(submitLightDisplay, null);
   const [relationship, setRelationship] = useState("");
   const [category, setCategory] = useState("");
@@ -86,13 +87,19 @@ export function LightSubmitForm({ communities, stamp }: { communities: string[];
       </div>
       <ResidentPhotoField initial={[]} purpose="lights" max={4} help="Up to 4 photos (optional). Photos taken from the street are best." />
       <Err state={state} name="photos" />
+      <fieldset>
+        <legend className={label}>When are the lights on?</legend>
+        <p className="help mb-2 mt-0">Pick the times and tap “Every day”, or choose “Not sure yet”. You can set different hours for some days, past midnight, and holidays.</p>
+        <LightHoursEditor name="schedule" season={season} simple />
+        <Err state={state} name="schedule" />
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="sm:col-span-3">
-          <label className={label} htmlFor="hours">Hours</label>
-          <input id="hours" name="hours" className="input" maxLength={120} placeholder="Nightly 5–10 p.m." />
+          <label className={label} htmlFor="hours">Anything else about the hours? (optional)</label>
+          <input id="hours" name="hours" className="input" maxLength={120} placeholder="e.g. Music show every half hour" />
         </div>
-        <div><label className={label} htmlFor="startDate">Starts</label><input id="startDate" name="startDate" type="date" className="input" /></div>
-        <div><label className={label} htmlFor="endDate">Ends</label><input id="endDate" name="endDate" type="date" className="input" {...inv("endDate")} /><Err state={state} name="endDate" /></div>
+        <div><label className={label} htmlFor="startDate">First night (optional)</label><input id="startDate" name="startDate" type="date" className="input" /></div>
+        <div><label className={label} htmlFor="endDate">Last night (optional)</label><input id="endDate" name="endDate" type="date" className="input" {...inv("endDate")} /><Err state={state} name="endDate" /></div>
         <div><label className={label} htmlFor="radioFrequency">FM radio station</label><input id="radioFrequency" name="radioFrequency" className="input" maxLength={40} placeholder="e.g. 88.5 FM" /></div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

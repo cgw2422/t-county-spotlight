@@ -6,11 +6,13 @@ import { ActionForm, Submit } from "@/components/admin/action-form";
 import { PhotoManager } from "@/components/admin/photo-manager";
 import { ADMISSIONS, ADMISSION_LABEL, CATEGORIES, CATEGORY_LABEL, PERMISSION_LABEL, PERMISSION_STATUSES } from "@/lib/lights/shared";
 import { geocodeAction, saveDisplayAction } from "../../actions";
+import { LightHoursEditor } from "@/components/lights/hours-editor";
+import type { LightSchedule } from "@/lib/lights/schedule";
 
 const PinPicker = dynamic(() => import("@/components/lights/map").then((m) => m.PinPicker), { ssr: false, loading: () => <div className="h-72 animate-pulse rounded-xl bg-slate-100" /> });
 
 export type DisplayFormValues = {
-  id: string | null; name: string; category: string; community: string; address: string; description: string; hours: string; startDate: string; endDate: string;
+  id: string | null; name: string; category: string; community: string; address: string; description: string; hours: string; schedule: LightSchedule | null; startDate: string; endDate: string;
   admission: string; admissionDetails: string; radioFrequency: string; website: string; permissionStatus: string; adminNotes: string; season: number;
   photos: string[]; latitude: number | null; longitude: number | null; featured: boolean; status: string;
 };
@@ -58,9 +60,11 @@ export function DisplayForm({ v, communities }: { v: DisplayFormValues; communit
       <label className="block"><span className={label}>Description</span><textarea name="description" required defaultValue={v.description} rows={5} className="input" /></label>
       <div><span className={label}>Photos</span><PhotoManager name="photos" defaultValue={v.photos.map((url) => ({ url, alt: "", caption: "" }))} /><p className="help">The first photo is the cover. Use the arrows to reorder.</p></div>
       <div className="grid gap-4 sm:grid-cols-3">
-        <label className="block sm:col-span-3"><span className={label}>Hours</span><input name="hours" defaultValue={v.hours} className="input" placeholder="Nightly 5–10 p.m." /></label>
-        <label className="block"><span className={label}>Starts</span><input name="startDate" type="date" defaultValue={v.startDate} className="input" /></label>
-        <label className="block"><span className={label}>Ends</span><input name="endDate" type="date" defaultValue={v.endDate} className="input" /></label>
+        <div className="sm:col-span-3"><span className={label}>Operating hours</span><LightHoursEditor name="schedule" defaultValue={v.schedule} season={v.season} />
+          <p className="help">Visitors see “Lights On Now” and similar labels based on this schedule (Eastern time). Leave it as “Not sure yet” if the hours aren’t known; those displays still appear on the map.</p></div>
+        <label className="block sm:col-span-3"><span className={label}>Hours note (optional)</span><input name="hours" defaultValue={v.hours} className="input" maxLength={120} placeholder="e.g. Music starts on the hour" /></label>
+        <label className="block"><span className={label}>Season starts</span><input name="startDate" type="date" defaultValue={v.startDate} className="input" /></label>
+        <label className="block"><span className={label}>Season ends</span><input name="endDate" type="date" defaultValue={v.endDate} className="input" /></label>
         <label className="block"><span className={label}>FM radio</span><input name="radioFrequency" defaultValue={v.radioFrequency} className="input" placeholder="88.5 FM" /></label>
         <label className="block"><span className={label}>Admission</span><select name="admission" defaultValue={v.admission} className="input">{ADMISSIONS.map((a) => <option key={a} value={a}>{ADMISSION_LABEL[a]}</option>)}</select></label>
         <label className="block sm:col-span-2"><span className={label}>Cost details</span><input name="admissionDetails" defaultValue={v.admissionDetails} className="input" placeholder="$10 per car" /></label>

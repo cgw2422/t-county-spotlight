@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, ExternalLink, Flag, Navigation, Radio, Ticket, TriangleAlert } from "lucide-react";
+import { ExternalLink, Flag, Navigation, Radio, Ticket, TriangleAlert } from "lucide-react";
 import { buildMetadata } from "@/components/public/seo";
 import { JsonLd } from "@/components/public/json-ld";
 import { TrackView } from "@/components/public/track";
@@ -11,9 +11,12 @@ import { SaveButton } from "@/components/public/save-button";
 import { SmartImage } from "@/components/ui/smart-image";
 import { LoveButton, ShareButton } from "@/components/lights/guide";
 import { AddToTourButton, SingleMap } from "@/components/lights/display-actions";
+import { LightScheduleCard } from "@/components/lights/schedule-view";
+import { openingHoursSpec } from "@/components/public/hours";
+import { toHoursRows } from "@/lib/lights/schedule";
 import { absoluteUrl, truncate } from "@/lib/utils";
 import { getLightsSettings, publicDisplayBySlug, publicDisplays } from "@/lib/lights/server";
-import { ADMISSION_LABEL, CATEGORY_EMOJI, CATEGORY_LABEL, SAFETY_REMINDER, appleDirections, distanceKm, formatDateRange, googleDirections, lightHref } from "@/lib/lights/shared";
+import { ADMISSION_LABEL, CATEGORY_EMOJI, CATEGORY_LABEL, SAFETY_REMINDER, appleDirections, distanceKm, googleDirections, lightHref } from "@/lib/lights/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +41,6 @@ export default async function LightDisplayPage({ params }: { params: Promise<{ s
   if (!d) notFound();
   const all = await publicDisplays(s.season);
   const nearby = all.filter((x) => x.id !== d.id).map((x) => ({ x, km: distanceKm(d, x) })).sort((a, b) => a.km - b.km).slice(0, 4);
-  const dates = formatDateRange(d.startDate, d.endDate);
   const url = absoluteUrl(lightHref(d));
   return (
     <>
@@ -47,6 +49,7 @@ export default async function LightDisplayPage({ params }: { params: Promise<{ s
         "@context": "https://schema.org", "@type": "TouristAttraction", name: d.name, description: d.description, url,
         address: { "@type": "PostalAddress", streetAddress: d.address, addressLocality: d.community, addressRegion: "OH", addressCountry: "US" },
         geo: { "@type": "GeoCoordinates", latitude: d.lat, longitude: d.lng }, isAccessibleForFree: d.admission !== "paid", ...(d.photos[0] ? { image: absoluteUrl(d.photos[0]) } : {}),
+        ...(toHoursRows(d.schedule).length ? { openingHoursSpecification: openingHoursSpec(toHoursRows(d.schedule)) } : {}),
       }} />
       <div className="bg-gradient-to-b from-[#0b1f3a] to-[#122b52] text-white">
         <div className="container-page py-8 sm:py-10">
@@ -73,8 +76,7 @@ export default async function LightDisplayPage({ params }: { params: Promise<{ s
         </div>
         <aside className="space-y-4">
           <section className="card space-y-3 p-5 text-sm">
-            {d.hours && <p className="flex gap-2"><Clock className="h-5 w-5 shrink-0 text-slate-500" /><span><strong className="block text-navy-900">Hours</strong>{d.hours}</span></p>}
-            {dates && <p className="flex gap-2"><CalendarDays className="h-5 w-5 shrink-0 text-slate-500" /><span><strong className="block text-navy-900">Dates</strong>{dates}</span></p>}
+            <div><strong className="mb-1 block text-navy-900">Hours</strong><LightScheduleCard d={d} serverNow={new Date().toISOString()} /></div>
             <p className="flex gap-2"><Ticket className="h-5 w-5 shrink-0 text-slate-500" /><span><strong className="block text-navy-900">Admission</strong>{ADMISSION_LABEL[d.admission]}{d.admissionDetails ? ` · ${d.admissionDetails}` : ""}</span></p>
             {d.radioFrequency && <p className="flex gap-2"><Radio className="h-5 w-5 shrink-0 text-slate-500" /><span><strong className="block text-navy-900">Tune in</strong>{d.radioFrequency}</span></p>}
             {d.website && <a href={d.website} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center gap-1 font-semibold text-brand-700 underline">More information <ExternalLink className="h-4 w-4" /></a>}

@@ -8,6 +8,7 @@ import { ActionButton } from "@/components/admin/action-button";
 import { TUSCARAWAS_CITIES, formatDateTime } from "@/lib/utils";
 import { getLightsSettings } from "@/lib/lights/server";
 import { PERMISSION_LABEL, RELATIONSHIP_LABEL, STATUS_LABEL, isOneOf, PERMISSION_STATUSES, STATUSES, publishBlocker, lightHref } from "@/lib/lights/shared";
+import { parseSchedule } from "@/lib/lights/schedule";
 import { deleteDisplayAction, setDisplayStatusAction, toggleFeaturedAction } from "../../actions";
 import { DisplayForm } from "./display-form";
 
@@ -49,7 +50,7 @@ export default async function DisplayEditPage({ params, searchParams }: { params
         <Card title="Display details">
           <DisplayForm communities={[...TUSCARAWAS_CITIES]} v={{
             id: d?.id ?? null, name: d?.name ?? "", category: d?.category ?? "residential", community: d?.community ?? "", address: d?.address ?? "", description: d?.description ?? "",
-            hours: d?.hours ?? "", startDate: day(d?.startDate ?? null), endDate: day(d?.endDate ?? null), admission: d?.admission ?? "free", admissionDetails: d?.admissionDetails ?? "",
+            hours: d?.hours ?? "", schedule: parseSchedule(d?.schedule ?? null), startDate: day(d?.startDate ?? null), endDate: day(d?.endDate ?? null), admission: d?.admission ?? "free", admissionDetails: d?.admissionDetails ?? "",
             radioFrequency: d?.radioFrequency ?? "", website: d?.website ?? "", permissionStatus: d?.permissionStatus ?? "confirmed", adminNotes: d?.adminNotes ?? "",
             season: d?.season ?? settings.season, photos: d?.photos ?? [], latitude: d?.latitude ?? null, longitude: d?.longitude ?? null, featured: d?.featured ?? false, status: d?.status ?? "pending",
           }} />

@@ -1,4 +1,5 @@
 import "server-only";
+import { groupedWeek, parseSchedule } from "@/lib/lights/schedule";
 import { CATEGORIES as LIGHT_CATEGORIES, CATEGORY_SHORT, isOneOf, lightHref } from "@/lib/lights/shared";
 import { db } from "./db";
 import { expandOccurrences } from "./events";
@@ -120,7 +121,7 @@ export async function resolveSavedItems(refs: SavedRef[], now = new Date()): Pro
     has("GARAGE_SALE") ? db.garageSale.findMany({ where: { id: { in: ids("GARAGE_SALE") }, status: "PUBLISHED" }, select: garageSaleCardSelect }) : [],
     has("ORGANIZATION") ? db.organization.findMany({ where: publicOrgWhere({ id: { in: ids("ORGANIZATION") } }), select: { id: true, slug: true, name: true, kind: true, city: true, logoUrl: true, coverUrl: true, tagline: true } }) : [],
     has("PULSE") ? db.communityPulse.findMany({ where: publicPulseWhere({ id: { in: ids("PULSE") } }, { includeArchived: true }), select: { id: true, slug: true, title: true, featuredImageUrl: true, publishedAt: true, category: { select: { name: true } } } }) : [],
-    has("LIGHT_DISPLAY") ? db.lightDisplay.findMany({ where: { id: { in: ids("LIGHT_DISPLAY") }, status: { in: ["published", "archived"] } }, select: { id: true, slug: true, name: true, community: true, category: true, photos: true, status: true, hours: true } }) : [],
+    has("LIGHT_DISPLAY") ? db.lightDisplay.findMany({ where: { id: { in: ids("LIGHT_DISPLAY") }, status: { in: ["published", "archived"] } }, select: { id: true, slug: true, name: true, community: true, category: true, photos: true, status: true, hours: true, schedule: true } }) : [],
   ]);
 
   // Next scheduled stop for saved food trucks.
@@ -208,7 +209,7 @@ export async function resolveSavedItems(refs: SavedRef[], now = new Date()): Pro
         const ended = d.status !== "published";
         return {
           ...base, ended, statusLabel: ended ? "Past season" : null, title: d.name, href: ended ? null : lightHref(d), image: d.photos[0] ?? null,
-          dateLabel: d.hours, location: d.community, badge: isOneOf(LIGHT_CATEGORIES, d.category) ? CATEGORY_SHORT[d.category] : null,
+          dateLabel: (() => { const w = groupedWeek(parseSchedule(d.schedule)); return w.length === 1 ? `${w[0].days}: ${w[0].hours}` : d.hours; })(), location: d.community, badge: isOneOf(LIGHT_CATEGORIES, d.category) ? CATEGORY_SHORT[d.category] : null,
         };
       }
       case "PULSE": {

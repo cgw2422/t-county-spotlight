@@ -2047,8 +2047,10 @@ model LightDisplay {
   description      String
   /// Photo URLs (media store), first = cover
   photos           String[]  @default([])
-  /// e.g. "Nightly 5–10 p.m."
+  /// Free-text hours note (older displays: their only hours, shown as "Hours not confirmed" until a schedule is set)
   hours            String?
+  /// Weekly schedule, special dates and weather notice (see src/lib/lights/schedule.ts). Null = hours not confirmed.
+  schedule         Json?
   startDate        DateTime?
   endDate          DateTime?
   /// free | paid | donation

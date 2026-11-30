@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { CATEGORIES, isOneOf, seasonFor, type PublicDisplay } from "./shared";
+import { parseSchedule } from "./schedule";
 
 // ───────────── settings (Setting "lightsGuide") ─────────────
 
@@ -50,7 +51,7 @@ export const publicDisplayWhere = (season: number, extra: Prisma.LightDisplayWhe
 
 const publicSelect = {
   id: true, slug: true, name: true, category: true, community: true, address: true, latitude: true, longitude: true, description: true, photos: true,
-  hours: true, startDate: true, endDate: true, admission: true, admissionDetails: true, radioFrequency: true, website: true, featured: true, loveCount: true,
+  hours: true, schedule: true, startDate: true, endDate: true, admission: true, admissionDetails: true, radioFrequency: true, website: true, featured: true, loveCount: true,
 } satisfies Prisma.LightDisplaySelect;
 
 type PublicRow = Prisma.LightDisplayGetPayload<{ select: typeof publicSelect }>;
@@ -60,6 +61,7 @@ export function toPublicDisplay(d: PublicRow): PublicDisplay {
     lat: d.latitude!, lng: d.longitude!, description: d.description, photos: d.photos, hours: d.hours, startDate: d.startDate?.toISOString() ?? null,
     endDate: d.endDate?.toISOString() ?? null, admission: d.admission === "paid" || d.admission === "donation" ? d.admission : "free",
     admissionDetails: d.admissionDetails, radioFrequency: d.radioFrequency, website: d.website, featured: d.featured, loveCount: d.loveCount,
+    schedule: parseSchedule(d.schedule),
   };
 }
 
