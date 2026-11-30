@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { sanitizePlain } from "@/lib/sanitize";
 import type { ActionState } from "@/components/ui/form-message";
 import { archivePastSeasons, geocodeAddress, getLightsSettings, reactivateForSeason, reconcileLoveCounts, saveLightsSettings, uniqueLightSlug } from "@/lib/lights/server";
-import { ADMISSIONS, CATEGORIES, PERMISSION_STATUSES, SPONSOR_POSITIONS, SPONSOR_TIERS, STATUSES, publishBlocker } from "@/lib/lights/shared";
+import { ADMISSIONS, CATEGORIES, PERMISSION_STATUSES, STATUSES, publishBlocker } from "@/lib/lights/shared";
 
 const BASE = "/admin/lights";
 const refresh = () => { revalidatePath(BASE, "layout"); revalidatePath("/lights", "layout"); };
@@ -175,42 +175,6 @@ export async function reconcileLovesAction(): Promise<ActionState> {
   const n = await reconcileLoveCounts();
   refresh();
   return { ok: true, message: n ? `Fixed ${n} love counts.` : "Love counts are correct." };
-}
-
-// ───────────── sponsors ─────────────
-
-export async function saveSponsorAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await requireAdmin();
-  const id = String(fd.get("id") ?? "") || null;
-  const name = sanitizePlain(String(fd.get("name") ?? ""), 120);
-  const tier = String(fd.get("tier") ?? "supporting");
-  const position = String(fd.get("position") ?? "footer");
-  if (!name) return { error: "Enter the sponsor's name." };
-  if (!(SPONSOR_TIERS as readonly string[]).includes(tier) || !(SPONSOR_POSITIONS as readonly string[]).includes(position)) return { error: "Choose a level and position." };
-  const seasonRaw = String(fd.get("season") ?? "").trim();
-  const season = seasonRaw ? Number(seasonRaw) : null;
-  if (season !== null && (!Number.isInteger(season) || season < 2020 || season > 2200)) return { error: "Season must be a year, or empty for every season." };
-  const data = {
-    name, tier, position: tier === "presenting" ? "hero" : position, logoUrl: httpUrl(String(fd.get("logoUrl") ?? "")), url: httpUrl(String(fd.get("url") ?? "")),
-    tagline: sanitizePlain(String(fd.get("tagline") ?? ""), 160) || null, sortOrder: Number(fd.get("sortOrder") ?? 0) || 0, active: fd.get("active") === "on", season,
-  };
-  if (data.tier === "presenting" && data.active) {
-    // One presenting sponsor at a time per season.
-    await db.lightSponsor.updateMany({ where: { tier: "presenting", active: true, ...(id ? { NOT: { id } } : {}), OR: [{ season: null }, { season: season ?? undefined }] }, data: { tier: "supporting", position: "footer" } });
-  }
-  const s = id ? await db.lightSponsor.update({ where: { id }, data }) : await db.lightSponsor.create({ data });
-  await audit(user.id, id ? "lights.sponsor_updated" : "lights.sponsor_created", "LightSponsor", s.id, { name, tier: data.tier });
-  refresh();
-  return { ok: true, message: "Sponsor saved." };
-}
-
-export async function deleteSponsorAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await requireAdmin();
-  const id = String(fd.get("id") ?? "");
-  await db.lightSponsor.delete({ where: { id } }).catch(() => null);
-  await audit(user.id, "lights.sponsor_deleted", "LightSponsor", id, {});
-  refresh();
-  return { ok: true, message: "Sponsor removed." };
 }
 
 // ───────────── correction / removal requests ─────────────

@@ -94,7 +94,7 @@ export default async function LightsAdminPage() {
           </ol>
           <div className="mt-4"><ActionButton action={archivePastSeasonsAction} className="btn-secondary btn-sm" reloadOnSuccess confirm={{ title: `Archive displays from before ${s.season}?`, body: `${st.pastCount} display(s) from earlier seasons will be archived (kept, not shown on the map).`, confirmLabel: "Archive" }}>Archive past seasons ({st.pastCount})</ActionButton></div>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 text-sm">
-            <Link href="/admin/lights/sponsors/" className="btn-ghost btn-sm">Sponsors</Link>
+            <Link href="/admin/sponsorships/resources/christmas-lights/" className="btn-ghost btn-sm">Sponsors</Link>
             <Link href="/admin/lights/reports/" className="btn-ghost btn-sm">Correction & removal requests</Link>
             <Link href="/admin/lights/displays/?status=permission" className="btn-ghost btn-sm"><Route className="h-4 w-4" /> Needs permission</Link>
           </div>

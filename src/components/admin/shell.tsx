@@ -6,7 +6,7 @@ import {
   LayoutDashboard, FileText, Landmark, Building2, FileStack, Image as ImageIcon, Store, ClipboardList, Tags, Megaphone, Briefcase,
   CalendarDays, CalendarCog, BadgePercent, Home, Sparkles, Menu as MenuIcon, ArrowRightLeft, Users, CreditCard,
   Palette, Leaf, Settings, ScrollText, DatabaseZap, HeartHandshake, Church, HandHelping, Mail, Star, ChevronsLeft, ChevronsRight, X, Menu, ExternalLink, LogOut, ShieldCheck, ChevronDown,
-  MessagesSquare, MapPin, Gift, ListOrdered, BarChart3, Inbox, CalendarClock, Tag, Truck, Compass, MapPinned, Lightbulb, ThumbsUp,
+  MessagesSquare, MapPin, Gift, Handshake, LayoutGrid, ListOrdered, BarChart3, Inbox, CalendarClock, Tag, Truck, Compass, MapPinned, Lightbulb, ThumbsUp,
   type LucideIcon,
 } from "lucide-react";
 import { OhioMark } from "@/components/site/logo";
@@ -82,11 +82,20 @@ const NAV: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
+    title: "Sponsorships",
+    items: [
+      { href: "/admin/sponsorships/", label: "Sponsorships", icon: Gift, adminOnly: true },
+      { href: "/admin/sponsorships/inquiries/", label: "Sponsor inquiries", icon: Inbox, adminOnly: true },
+      { href: "/admin/sponsorships/sponsors/", label: "Sponsors", icon: Handshake, adminOnly: true },
+      { href: "/admin/sponsorships/resources/", label: "Community resources", icon: LayoutGrid, adminOnly: true },
+      { href: "/admin/sponsorships/analytics/", label: "Sponsor analytics", icon: BarChart3, adminOnly: true },
+    ],
+  },
+  {
     title: "Christmas Lights",
     items: [
       { href: "/admin/lights/", label: "Christmas Lights", icon: Sparkles, adminOnly: true },
       { href: "/admin/lights/displays/", label: "Light displays", icon: MapPin, adminOnly: true },
-      { href: "/admin/lights/sponsors/", label: "Lights sponsors", icon: Gift, adminOnly: true },
     ],
   },
   {

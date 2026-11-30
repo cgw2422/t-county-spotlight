@@ -11,6 +11,7 @@ import { activeSaleWhere, getUpcomingGarageSales, type SaleView } from "@/lib/ga
 import { GARAGE_SALE_CATEGORIES, GARAGE_SALE_TYPES } from "@/lib/garage-sales-shared";
 import { GarageSaleCard } from "@/components/garage-sales/garage-sale-card";
 import { TrackView } from "@/components/public/track";
+import { PresentingSponsor, ResourcePageView, ResourceSponsors } from "@/components/sponsorships/sponsor-blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,7 @@ export default async function GarageSalesPage({ searchParams }: { searchParams: 
 
   return (
     <>
+      <ResourcePageView resource="garage-sales" />
       <TrackView type="view_garage_sales" />
       <PageHeader
         eyebrow="Community"
@@ -59,6 +61,7 @@ export default async function GarageSalesPage({ searchParams }: { searchParams: 
         <Link href="/garage-sales/submit/" className="btn-primary"><Plus className="h-4 w-4" aria-hidden /> List your sale</Link>
       </PageHeader>
       <div className="container-page py-8">
+        <PresentingSponsor resource="garage-sales" className="mb-6" />
         <nav aria-label="When" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           {VIEWS.map((v) => (
             <Link key={v.key} href={`/garage-sales/${qs({ ...base, when: v.key === "all" ? "" : v.key })}`} aria-current={v.key === view ? "page" : undefined}
@@ -114,6 +117,7 @@ export default async function GarageSalesPage({ searchParams }: { searchParams: 
             )}
           </section>
         </div>
+        <ResourceSponsors resource="garage-sales" className="mt-10" />
       </div>
     </>
   );

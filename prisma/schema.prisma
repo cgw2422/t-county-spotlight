@@ -183,6 +183,7 @@ model Business {
 
   categories    BusinessCategory[]
   photos        BusinessPhoto[]
+  sponsorProfiles Sponsor[]
   owners        BusinessOwner[]
   articles      ArticleBusiness[]
   events        Event[]
@@ -2147,4 +2148,233 @@ model LightReport {
   createdAt DateTime  @default(now())
 
   @@index([status, createdAt])
+}
+
+// ───────────── Community resource sponsorships (centralized; separate from directory memberships) ─────────────
+
+/** Sponsorship setup for one community resource (Christmas Lights, Garage Sale Map, …). `key` is used in code. */
+model SponsorshipResource {
+  id               String   @id @default(cuid())
+  key              String   @unique
+  name             String
+  /// Public page of the resource, e.g. "/lights/"
+  path             String?
+  /// Sponsors are shown only when enabled
+  enabled          Boolean  @default(false)
+  /// "Become a Sponsor" call to action (also hidden automatically when every level is full)
+  inquiriesEnabled Boolean  @default(true)
+  ctaHeadline      String?
+  ctaDescription   String?
+  ctaButton        String?
+  /// seasonal | year_round
+  periodType       String   @default("year_round")
+  /// Seasonal window shown in admin, "MM-DD"
+  seasonStart      String?
+  seasonEnd        String?
+  /// dark | light (seasonal pages can use a darker, festive treatment)
+  theme            String   @default("light")
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  levels     SponsorshipLevel[]
+  agreements SponsorshipAgreement[]
+  inquiries  SponsorshipInquiry[]
+}
+
+/** A sponsorship level of a resource (Presenting, Supporting, or admin-defined). Prices are private. */
+model SponsorshipLevel {
+  id             String   @id @default(cuid())
+  resourceId     String
+  resource       SponsorshipResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  name           String
+  /// presenting (large, near the top) | supporting (small logos in the sponsors section)
+  displayStyle   String   @default("supporting")
+  /// Public heading, e.g. "Proudly Presented By"
+  publicLabel    String?
+  maxSponsors    Int      @default(1)
+  /// Private (admin only), in cents
+  priceCents     Int?
+  pricingNote    String?
+  showDescription Boolean @default(false)
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  agreements SponsorshipAgreement[]
+  inquiries  SponsorshipInquiry[]
+}
+
+/** One centralized profile per sponsoring business (may or may not have a directory listing). */
+model Sponsor {
+  id            String   @id @default(cuid())
+  name          String
+  businessId    String?
+  business      Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  logoUrl       String?
+  logoAlt       String?
+  description   String?
+  /// Website or Facebook page
+  linkUrl       String?
+  /// Private contact details
+  contactName   String?
+  contactEmail  String?
+  contactPhone  String?
+  internalNotes String?
+  archived      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  agreements SponsorshipAgreement[]
+  inquiries  SponsorshipInquiry[]
+
+  @@index([name])
+}
+
+/** A sponsor's agreement for one resource and level, for a period. Shown publicly only while active and in its dates. */
+model SponsorshipAgreement {
+  id               String   @id @default(cuid())
+  sponsorId        String
+  sponsor          Sponsor  @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
+  resourceId       String
+  resource         SponsorshipResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  levelId          String
+  level            SponsorshipLevel @relation(fields: [levelId], references: [id], onDelete: Restrict)
+  /// draft | active | inactive | expired | archived
+  status           String   @default("active")
+  /// seasonal | monthly | annual | custom
+  termType         String   @default("custom")
+  startsAt         DateTime
+  endsAt           DateTime?
+  /// Season label, e.g. 2026 for the Christmas Lights
+  seasonYear       Int?
+  displayOrder     Int      @default(0)
+  /// Optional per-agreement overrides of the sponsor profile
+  descriptionOverride String?
+  linkOverride     String?
+  /// Private money, in cents
+  priceCents       Int      @default(0)
+  /// unpaid | partial | paid | waived | refunded (kept in sync with payments)
+  paymentStatus    String   @default("unpaid")
+  paymentMethod    String?
+  /// manual today; "stripe" later (payment links / checkout) without changing this model
+  paymentProvider  String   @default("manual")
+  externalPaymentRef String?
+  notes            String?
+  renewedFromId    String?
+  renewedFrom      SponsorshipAgreement?  @relation("AgreementRenewal", fields: [renewedFromId], references: [id], onDelete: SetNull)
+  renewals         SponsorshipAgreement[] @relation("AgreementRenewal")
+  expiryNotifiedAt DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  payments SponsorshipPayment[]
+  benefits SponsorshipBenefit[]
+  stats    SponsorshipStat[]
+
+  @@index([resourceId, status])
+  @@index([endsAt])
+}
+
+/** Manual payment records (Stripe payments can be recorded here later with provider "stripe"). */
+model SponsorshipPayment {
+  id          String   @id @default(cuid())
+  agreementId String
+  agreement   SponsorshipAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  amountCents Int
+  method      String
+  paidAt      DateTime
+  provider    String   @default("manual")
+  reference   String?
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+/** Promised extras (newsletter ads, mentions, Facebook posts, features). Tracking only: nothing is published automatically. */
+model SponsorshipBenefit {
+  id          String   @id @default(cuid())
+  agreementId String
+  agreement   SponsorshipAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  /// newsletter_ad | newsletter_mention | facebook_post | business_feature | custom
+  kind        String
+  label       String
+  promised    Int      @default(1)
+  completed   Int      @default(0)
+  dueDate     DateTime?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SponsorshipInquiry {
+  id           String   @id @default(cuid())
+  resourceId   String?
+  resource     SponsorshipResource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  levelId      String?
+  level        SponsorshipLevel? @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  businessName String
+  contactName  String
+  email        String
+  phone        String?
+  website      String?
+  message      String?
+  /// new | contacted | interested | proposal_sent | awaiting_payment | won | declined
+  status       String   @default("new")
+  /// form | phone | facebook | in_person | email | other
+  source       String   @default("form")
+  followUpAt   DateTime?
+  notes        String?
+  sponsorId    String?
+  sponsor      Sponsor? @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
+  agreementId  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  activities SponsorshipInquiryActivity[]
+
+  @@index([status, createdAt])
+  @@index([followUpAt])
+}
+
+/** Communication history for an inquiry. */
+model SponsorshipInquiryActivity {
+  id          String   @id @default(cuid())
+  inquiryId   String
+  inquiry     SponsorshipInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  /// note | call | email | meeting | message | status
+  kind        String
+  body        String
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+/**
+ * Daily counters. Rows with agreementId null are resource-level page views; rows with an agreement hold that
+ * sponsor's impressions (sponsor section actually seen on screen) and link clicks.
+ */
+model SponsorshipStat {
+  id             String   @id @default(cuid())
+  day            DateTime @db.Date
+  resourceKey    String
+  agreementId    String?
+  agreement      SponsorshipAgreement? @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  /// "" for resource-level rows (keeps the unique key simple)
+  agreementKey   String   @default("")
+  pageViews      Int      @default(0)
+  impressions    Int      @default(0)
+  clicks         Int      @default(0)
+
+  @@unique([day, resourceKey, agreementKey])
+  @@index([agreementId, day])
+}
+
+/** Unique daily visitors per resource (hash of IP + browser + day; can't follow anyone across days). */
+model SponsorshipVisit {
+  day         DateTime @db.Date
+  resourceKey String
+  visitorHash String
+
+  @@id([day, resourceKey, visitorHash])
 }

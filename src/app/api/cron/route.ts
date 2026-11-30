@@ -7,6 +7,7 @@ import { processEmailUpdates } from "@/lib/notifications/run";
 import { reconcileRecommendationCounts } from "@/lib/recommendations";
 import { maybeSyncBeehiivFromCron } from "@/lib/beehiiv/sync";
 import { runGovWatchCron } from "@/lib/gov-watch/collect";
+import { runSponsorshipCron } from "@/lib/sponsorships/server";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,8 @@ function authorized(req: Request) {
  *   update at most once per member — run this at least hourly)
  * - recomputes cached business recommendation counts from rows (heals drift,
  *   e.g. after account deletions cascade-remove recommendations)
+ * - Sponsorships: marks ended agreements expired; once a day emails the admin about sponsorships ending within
+ *   two weeks and inquiry follow-ups due
  * - Government Watch: checks up to 2 sources not checked in the last day, reads the records inbox every
  *   30 minutes (when configured), and analyzes up to 3 new documents (when ANTHROPIC_API_KEY is set)
  */
@@ -83,6 +86,7 @@ async function run(req: Request) {
   }
 
   const govWatch = await runGovWatchCron();
+  const sponsorships = await runSponsorshipCron(now);
 
   return NextResponse.json({
     ok: true,
@@ -95,6 +99,7 @@ async function run(req: Request) {
     emailUpdates,
     recommendationCountsFixed,
     govWatch,
+    sponsorships,
   });
 }
 

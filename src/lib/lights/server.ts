@@ -73,11 +73,6 @@ export async function publicDisplayBySlug(slug: string, season: number) {
   return row ? toPublicDisplay(row) : null;
 }
 
-export async function activeSponsors(season: number) {
-  return db.lightSponsor.findMany({ where: { active: true, OR: [{ season: null }, { season }] }, orderBy: [{ tier: "asc" }, { sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, logoUrl: true, url: true, tier: true, position: true, tagline: true } });
-}
-export type PublicSponsor = Awaited<ReturnType<typeof activeSponsors>>[number];
-
 // ───────────── slugs ─────────────
 
 export async function uniqueLightSlug(name: string, community: string, exceptId?: string) {

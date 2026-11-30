@@ -19,8 +19,6 @@ import type { MapPoint } from "./map";
 
 const LightsMap = dynamic(() => import("./map").then((m) => m.LightsMap), { ssr: false, loading: () => <div className="h-[60vh] w-full animate-pulse rounded-2xl bg-slate-100" /> });
 
-export type GuideSponsor = { id: string; name: string; logoUrl: string | null; url: string | null; tagline: string | null; position: string; tier: string };
-
 // ───────────── device storage helpers (all wrapped: storage can be unavailable) ─────────────
 
 const store = {
@@ -171,31 +169,12 @@ function DisplayCard({ d, selected, inTour, onTour, onSelect, onShowMap }: {
   );
 }
 
-function SponsorStrip({ sponsors, label = "Supported by" }: { sponsors: GuideSponsor[]; label?: string }) {
-  if (!sponsors.length) return null;
-  return (
-    <aside className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4" aria-label={label} data-testid="sponsor-strip">
-      <p className="text-xs font-bold uppercase tracking-wide text-amber-800">{label}</p>
-      <ul className="mt-2 flex flex-wrap items-center gap-4">
-        {sponsors.map((s) => {
-          const inner = s.logoUrl
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={s.logoUrl} alt={s.name} className="h-10 w-auto max-w-[160px] object-contain" loading="lazy" />
-            : <span className="font-display font-bold text-navy-900">{s.name}</span>;
-          return <li key={s.id}>{s.url ? <a href={s.url} target="_blank" rel="sponsored noopener noreferrer" title={s.tagline ?? s.name}>{inner}</a> : inner}</li>;
-        })}
-      </ul>
-    </aside>
-  );
-}
-
 // ───────────── the guide ─────────────
 
 const FILTER_ALL = "";
 
-export function LightsGuide({ displays, season, siteUrl, communities, initialTour, sponsors, newsletter }: {
-  displays: PublicDisplay[]; season: number; siteUrl: string; communities: string[]; initialTour: string[];
-  sponsors: GuideSponsor[]; newsletter?: React.ReactNode;
+export function LightsGuide({ displays, season, siteUrl, communities, initialTour, newsletter }: {
+  displays: PublicDisplay[]; season: number; siteUrl: string; communities: string[]; initialTour: string[]; newsletter?: React.ReactNode;
 }) {
   const [view, setView] = useState<"list" | "map">("list");
   const [q, setQ] = useState("");
@@ -264,8 +243,6 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
   const miles = tourStops.length > 1 || (startHere && tourStops.length) ? routeLengthKm(tourStops, startHere) * 0.621371 : 0;
   const shareTour = tourStops.length ? tourShareUrl(siteUrl, tourStops.map((d) => d.slug)) : `${siteUrl}/lights/`;
   const selectedDisplay = selected ? byId.get(selected) : null;
-  const below = sponsors.filter((s) => s.position === "below_filters");
-  const inList = sponsors.filter((s) => s.position === "list");
 
   const select_ = "input min-h-11 py-2 text-sm";
   const listColumn = (
@@ -278,7 +255,6 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
       {filtered.map((d, i) => (
         <div key={d.id} className="space-y-4">
           <DisplayCard d={d} selected={selected === d.id} inTour={stops.includes(d.id)} onTour={() => toggleTour(d.id)} onSelect={() => setSelected(d.id)} onShowMap={() => { setSelected(d.id); setView("map"); }} />
-          {i === 2 && inList.length > 0 && <SponsorStrip sponsors={inList} label="Thanks to our sponsors" />}
           {i === 5 && newsletter && <div data-testid="lights-newsletter">{newsletter}</div>}
         </div>
       ))}
@@ -346,7 +322,6 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
         <p className="mt-2 text-xs text-slate-500" aria-live="polite" data-testid="lights-count">{filtered.length} of {displays.length} display{displays.length === 1 ? "" : "s"}</p>
       </div>
 
-      {below.length > 0 && <div className="mb-4"><SponsorStrip sponsors={below} /></div>}
 
       {/* List + map: side by side on large screens, switchable on phones */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">

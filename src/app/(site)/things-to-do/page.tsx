@@ -12,6 +12,7 @@ import { SectionHeader } from "@/components/home/section-header";
 import { PageHeader } from "@/components/public/page-header";
 import { StoryFeature } from "@/components/public/story-feature";
 import { buildMetadata } from "@/components/public/seo";
+import { PresentingSponsor, ResourcePageView, ResourceSponsors } from "@/components/sponsorships/sponsor-blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export default async function ThingsToDoPage() {
 
   return (
     <>
+      <ResourcePageView resource="things-to-do" />
       <PageHeader
         eyebrow="Explore"
         title="Things to Do"
@@ -50,6 +52,7 @@ export default async function ThingsToDoPage() {
         <Link href="/events/?when=weekend" className="btn-primary">This weekend</Link>
       </PageHeader>
       <div className="container-page space-y-14 py-8 sm:py-10">
+        <PresentingSponsor resource="things-to-do" className="mb-6" />
         {nothing && (
           <EmptyState icon={Compass} title="Our things-to-do guide is coming together">
             Events and local guides will appear here soon. Hosting something? <Link href="/events/submit/" className="font-semibold text-brand-700">Submit an event</Link>.
@@ -85,6 +88,7 @@ export default async function ThingsToDoPage() {
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">{attractions.map((b) => <BusinessCard key={b.id} b={b} />)}</div>
           </section>
         )}
+        <ResourceSponsors resource="things-to-do" className="mt-10" />
       </div>
     </>
   );

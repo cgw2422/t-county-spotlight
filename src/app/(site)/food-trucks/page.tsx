@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/public/page-header";
 import { TrackView } from "@/components/public/track";
 import { FoodTruckStopCard, TruckLogo } from "@/components/food-trucks/stop-card";
 import { buildMetadata, param, qs, type SearchParams } from "@/components/public/seo";
+import { PresentingSponsor, ResourcePageView, ResourceSponsors } from "@/components/sponsorships/sponsor-blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ export default async function FoodTrucksPage({ searchParams }: { searchParams: S
 
   return (
     <>
+      <ResourcePageView resource="food-trucks" />
       <TrackView type="view_food_trucks" />
       <PageHeader
         eyebrow="Eat local"
@@ -71,6 +73,7 @@ export default async function FoodTrucksPage({ searchParams }: { searchParams: S
         crumbs={[{ label: "Food Trucks" }]}
       />
       <div className="container-page py-6 sm:py-8">
+        <PresentingSponsor resource="food-trucks" className="mb-6" />
         <nav aria-label="When" className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:px-0">
           <ul className="flex gap-1 rounded-2xl bg-slate-100 p-1 sm:inline-flex" role="list">
             {TRUCK_WINDOWS.map((w) => (
@@ -169,6 +172,7 @@ export default async function FoodTrucksPage({ searchParams }: { searchParams: S
             </ul>
           )}
         </section>
+        <ResourceSponsors resource="food-trucks" className="mt-10" />
       </div>
     </>
   );
