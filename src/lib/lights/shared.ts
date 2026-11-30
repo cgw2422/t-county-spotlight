@@ -72,6 +72,13 @@ export type PublicDisplay = {
   radioFrequency: string | null; website: string | null; featured: boolean; loveCount: number;
 };
 
+/** The Christmas Lights season for navigation links: November 1 through January 10 (Eastern Time). */
+export function lightsSeasonActive(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }).formatToParts(now).map((x) => [x.type, x.value]));
+  const m = Number(p.month), d = Number(p.day);
+  return m === 11 || m === 12 || (m === 1 && d <= 10);
+}
+
 // ───────────── Christmas countdown ─────────────
 
 /** Christmas morning (midnight, Eastern Time) for the season `now` falls in; after Dec 25 it's next year's. */

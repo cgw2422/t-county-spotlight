@@ -8,9 +8,9 @@ import { ActionForm, Submit } from "@/components/admin/action-form";
 import { ActionButton } from "@/components/admin/action-button";
 import { Checkbox, FormGrid, SelectField, TextArea, TextField } from "@/components/admin/form-field";
 import { DataTable } from "@/components/admin/data-table";
-import { PresentingSponsorView, SponsorsSectionView } from "@/components/sponsorships/sponsor-blocks";
+import { SponsorBandView, SponsorsSectionView } from "@/components/sponsorships/sponsor-blocks";
 import { ensureSponsorshipSetup, getPublicSponsorship, levelAvailability } from "@/lib/sponsorships/server";
-import { AGREEMENT_STATUS_LABEL, DISPLAY_STYLES, DISPLAY_STYLE_LABEL, PAYMENT_STATUS_LABEL, formatMoney, isLive, isOneOf, AGREEMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/sponsorships/shared";
+import { CTA_PLACEMENTS, PLACEMENT_LABEL, PRESENTING_PLACEMENTS, SUPPORTING_PLACEMENTS, AGREEMENT_STATUS_LABEL, DISPLAY_STYLES, DISPLAY_STYLE_LABEL, PAYMENT_STATUS_LABEL, formatMoney, isLive, isOneOf, AGREEMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/sponsorships/shared";
 import { deleteLevelAction, saveLevelAction, saveResourceAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +71,9 @@ export default async function ResourceDetail({ params }: { params: Promise<{ key
               <TextField label="Season starts (MM-DD)" name="seasonStart" defaultValue={r.seasonStart ?? ""} placeholder="11-01" />
               <TextField label="Season ends (MM-DD)" name="seasonEnd" defaultValue={r.seasonEnd ?? ""} placeholder="01-10" help="Seasonal agreements end on this date automatically." />
               <TextField label="Order in lists" name="sortOrder" type="number" defaultValue={String(r.sortOrder)} />
+              <SelectField label="Presenting sponsor" name="presentingPlacement" defaultValue={r.presentingPlacement} options={PRESENTING_PLACEMENTS.map((p) => ({ value: p, label: PLACEMENT_LABEL[p] }))} />
+              <SelectField label="Supporting sponsors" name="supportingPlacement" defaultValue={r.supportingPlacement} options={SUPPORTING_PLACEMENTS.map((p) => ({ value: p, label: PLACEMENT_LABEL[p] }))} />
+              <SelectField label="“Become a Sponsor” invitation" name="ctaPlacement" defaultValue={r.ctaPlacement} options={CTA_PLACEMENTS.map((p) => ({ value: p, label: PLACEMENT_LABEL[p] }))} help="Shown in one place at most, and only while a spot is open." />
             </FormGrid>
             <Submit>Save settings</Submit>
           </ActionForm>
@@ -78,10 +81,10 @@ export default async function ResourceDetail({ params }: { params: Promise<{ key
         <Card title="Preview" description="How the sponsor placements look right now (including when sponsorships are off).">
           <div className="space-y-4" data-testid="sp-preview">
             {preview && <div className={r.theme === "dark" ? "rounded-2xl bg-gradient-to-b from-[#0b1f3a] to-[#7a0f1d] p-4" : "rounded-2xl bg-white p-4 ring-1 ring-slate-200"}>
-              <p className={r.theme === "dark" ? "mb-2 text-xs font-semibold uppercase text-white/70" : "mb-2 text-xs font-semibold uppercase text-slate-500"}>Near the top</p>
-              {preview.presenting.length ? <PresentingSponsorView data={preview} /> : <p className={r.theme === "dark" ? "text-sm text-white/70" : "text-sm text-slate-500"}>No presenting sponsor: nothing is shown here.</p>}
+              <p className={r.theme === "dark" ? "mb-2 text-xs font-semibold uppercase text-white/70" : "mb-2 text-xs font-semibold uppercase text-slate-500"}>Below the page header</p>
+              {preview.presenting.length || preview.topCta ? <SponsorBandView data={preview} /> : <p className={r.theme === "dark" ? "text-sm text-white/70" : "text-sm text-slate-500"}>Nothing is shown here (no presenting sponsor, and the invitation isn&rsquo;t placed here).</p>}
             </div>}
-            {preview && <div><p className="mb-2 text-xs font-semibold uppercase text-slate-500">Sponsors section</p>{preview.supporting.length || preview.cta ? <SponsorsSectionView data={preview} /> : <p className="text-sm text-slate-500">No supporting sponsors and the invitation is hidden: nothing is shown.</p>}</div>}
+            {preview && <div><p className="mb-2 text-xs font-semibold uppercase text-slate-500">Sponsors section</p>{preview.supporting.length || preview.bottomCta ? <SponsorsSectionView data={preview} /> : <p className="text-sm text-slate-500">No supporting sponsors and the invitation is hidden: nothing is shown.</p>}</div>}
           </div>
         </Card>
       </div>

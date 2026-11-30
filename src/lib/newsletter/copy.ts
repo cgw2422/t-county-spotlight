@@ -116,6 +116,9 @@ export const CONSENT_TEXT = DEFAULT_COPY.consentText;
 export const SIGNUP_NEUTRAL_MESSAGE =
   "Check your inbox! If this address isn't subscribed yet, we've sent a link to confirm your subscription. It expires in 48 hours.";
 
+/** Pages with their own resource-specific signup above the footer (the footer's general signup is hidden there). */
+export const RESOURCE_SIGNUP_PATHS = ["/lights/"];
+
 export const SIGNUP_SOURCES = ["homepage", "footer", "article", "event", "pwa", "newsletter_page", "subscribe_page", "account", "admin_invite", "register", "business_application", "lights"] as const;
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
 /** Sources the public signup form accepts ("register" is only set by the account registration form). */

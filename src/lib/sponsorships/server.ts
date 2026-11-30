@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { derivePaymentStatus, INQUIRY_PATH, CLICK_PATH, isLive, termEnd, type PublicLevel, type PublicSponsorship, type TermType } from "./shared";
+import { derivePaymentStatus, INQUIRY_PATH, CLICK_PATH, isLive, placeCta, termEnd, type PublicLevel, type PublicSponsorship, type TermType } from "./shared";
 
 /**
  * Community resource sponsorships — one system for every resource (Christmas Lights first). Sponsors are
@@ -133,13 +133,18 @@ export async function getPublicSponsorship(key: string, now = new Date(), opts: 
     })),
   }));
   const open = avail.some((l) => l.active && l.open > 0);
+  const presenting = r.presentingPlacement === "hidden" ? [] : levels.filter((l) => l.displayStyle === "presenting" && l.sponsors.length);
+  const where = placeCta({
+    ctaPlacement: r.ctaPlacement, presentingPlacement: r.presentingPlacement, ctaOk: r.inquiriesEnabled && open, presentingLive: presenting.length > 0,
+    presentingOpen: avail.some((l) => l.active && l.displayStyle === "presenting" && l.open > 0),
+  });
+  const cta = { headline: r.ctaHeadline || `Sponsor ${r.name}`, description: r.ctaDescription || "", button: r.ctaButton || "Become a Sponsor", href: INQUIRY_PATH(r.key) };
   return {
     resourceKey: r.key, resourceName: r.name, theme: r.theme === "dark" ? "dark" : "light",
-    presenting: levels.filter((l) => l.displayStyle === "presenting" && l.sponsors.length),
-    supporting: levels.filter((l) => l.displayStyle === "supporting" && l.sponsors.length),
-    cta: r.inquiriesEnabled && open
-      ? { headline: r.ctaHeadline || `Sponsor ${r.name}`, description: r.ctaDescription || "", button: r.ctaButton || "Become a Sponsor", href: INQUIRY_PATH(r.key) }
-      : null,
+    presenting,
+    supporting: r.supportingPlacement === "hidden" ? [] : levels.filter((l) => l.displayStyle === "supporting" && l.sponsors.length),
+    topCta: where === "top" ? cta : null,
+    bottomCta: where === "bottom" ? cta : null,
   };
 }
 

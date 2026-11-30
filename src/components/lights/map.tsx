@@ -11,6 +11,8 @@ export const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://tile.op
 export const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 /** Tuscarawas County */
 export const COUNTY_CENTER: [number, number] = [40.44, -81.47];
+/** The county's extent (south-west, north-east): the default view when there are no pins to frame. */
+export const COUNTY_BOUNDS: [[number, number], [number, number]] = [[40.21, -81.72], [40.67, -81.08]];
 
 export type MapPoint = { id: string; lat: number; lng: number; name: string; emoji: string; featured?: boolean };
 
@@ -44,7 +46,7 @@ export function LightsMap({ points, selectedId, tourIds = [], onSelect, classNam
       const L = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       if (cancelled || !el.current || map.current) return;
       lib.current = L;
-      map.current = L.map(el.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true }).setView(COUNTY_CENTER, 10);
+      map.current = L.map(el.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true }).fitBounds(COUNTY_BOUNDS);
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map.current);
       layer.current = L.layerGroup().addTo(map.current);
       // Scroll-zoom only after the visitor taps/clicks the map (page scrolling stays smooth on phones).
@@ -82,8 +84,10 @@ export function LightsMap({ points, selectedId, tourIds = [], onSelect, classNam
     const L = lib.current, m = map.current, pts = pointsRef.current;
     if (!L || !m || !el.current?.clientWidth) return false; // hidden (e.g. behind the List tab): fit once it's shown
     m.invalidateSize();
-    if (pts.length === 1) m.setView([pts[0].lat, pts[0].lng], 14);
-    else if (pts.length > 1) m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number])), { padding: [36, 36], maxZoom: 14 });
+    // No pins: the whole county. One pin: that street. Several: frame them (never closer than a few blocks).
+    if (!pts.length) m.fitBounds(COUNTY_BOUNDS);
+    else if (pts.length === 1) m.setView([pts[0].lat, pts[0].lng], 14);
+    else m.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number])), { padding: [36, 36], maxZoom: 13 });
     return true;
   };
   const needsFit = useRef(true);

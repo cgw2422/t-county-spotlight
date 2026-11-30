@@ -87,11 +87,39 @@ export const isLive = (a: { status: string; startsAt: Date; endsAt: Date | null 
 
 export type PublicSponsor = { agreementId: string; name: string; logoUrl: string | null; logoAlt: string; description: string | null; href: string | null };
 export type PublicLevel = { id: string; name: string; displayStyle: DisplayStyle; publicLabel: string; sponsors: PublicSponsor[] };
+export type PublicCta = { headline: string; description: string; button: string; href: string };
 export type PublicSponsorship = {
   resourceKey: string; resourceName: string; theme: "dark" | "light";
-  presenting: PublicLevel[]; supporting: PublicLevel[];
-  cta: { headline: string; description: string; button: string; href: string } | null;
+  /** Live presenting sponsors for the band below the page header (empty when that placement is hidden). */
+  presenting: PublicLevel[];
+  /** Live supporting sponsors for the bottom section (empty when that placement is hidden). */
+  supporting: PublicLevel[];
+  /** The one "Become a Sponsor" invitation, in at most one of these places. */
+  topCta: PublicCta | null;
+  bottomCta: PublicCta | null;
 };
+
+export const PRESENTING_PLACEMENTS = ["below_header", "hidden"] as const;
+export const SUPPORTING_PLACEMENTS = ["bottom", "hidden"] as const;
+export const CTA_PLACEMENTS = ["auto", "top", "bottom", "none"] as const;
+export const PLACEMENT_LABEL: Record<string, string> = {
+  below_header: "Directly below the page header", hidden: "Don't show", bottom: "Near the bottom of the page",
+  auto: "Automatic: top band while the presenting spot is open, otherwise the bottom", top: "Top band only (while there's no presenting sponsor)", none: "Don't show the invitation",
+};
+
+/**
+ * Where the single invitation goes. Never in two places; never in the top band once a presenting sponsor is live.
+ */
+export function placeCta(o: { ctaPlacement: string; presentingPlacement: string; ctaOk: boolean; presentingLive: boolean; presentingOpen: boolean }): "top" | "bottom" | null {
+  if (!o.ctaOk) return null;
+  const topFree = !o.presentingLive;
+  switch (o.ctaPlacement) {
+    case "none": return null;
+    case "top": return topFree ? "top" : null;
+    case "bottom": return "bottom";
+    default: return o.presentingPlacement !== "hidden" && topFree && o.presentingOpen ? "top" : "bottom";
+  }
+}
 
 export const INQUIRY_PATH = (key: string) => `/sponsor/${key}/`;
 export const CLICK_PATH = (agreementId: string) => `/go/sponsor/${agreementId}/`;

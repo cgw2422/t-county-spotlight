@@ -31,6 +31,17 @@ async function main() {
     assert.equal(S.derivePaymentStatus(50000, 0, "waived"), "waived", "manual status kept");
     assert.equal(S.formatMoney(125050), "$1,250.50"); assert.equal(S.formatMoney(50000), "$500");
   });
+  await test("invitation placement: one place at most; top band only while the presenting spot is open; configurable", () => {
+    const base = { ctaPlacement: "auto", presentingPlacement: "below_header", ctaOk: true, presentingLive: false, presentingOpen: true };
+    assert.equal(S.placeCta(base), "top");
+    assert.equal(S.placeCta({ ...base, presentingLive: true, presentingOpen: false }), "bottom");
+    assert.equal(S.placeCta({ ...base, presentingOpen: false }), "bottom", "presenting level full or off");
+    assert.equal(S.placeCta({ ...base, presentingPlacement: "hidden" }), "bottom");
+    assert.equal(S.placeCta({ ...base, ctaPlacement: "bottom" }), "bottom");
+    assert.equal(S.placeCta({ ...base, ctaPlacement: "top", presentingLive: true }), null);
+    assert.equal(S.placeCta({ ...base, ctaPlacement: "none" }), null);
+    assert.equal(S.placeCta({ ...base, ctaOk: false }), null);
+  });
   await test("term end dates: monthly, annual, seasonal across New Year", () => {
     const start = new Date("2026-11-15T00:00:00Z");
     assert.equal(S.termEnd("monthly", start)!.toISOString().slice(0, 10), "2026-12-15");
@@ -82,7 +93,9 @@ async function main() {
     await test("public data: invitation only, nothing private, until sponsors are added", async () => {
       const p = (await SV.getPublicSponsorship(KEY))!;
       assert.deepEqual(p.presenting, []); assert.deepEqual(p.supporting, []);
-      assert.equal(p.cta?.headline, "Sponsor the Test Guide"); assert.equal(p.cta?.href, `/sponsor/${KEY}/`);
+      assert.equal(p.topCta?.headline, "Sponsor the Test Guide", "presenting spot open → the opportunity sits in the band below the header");
+      assert.equal(p.topCta?.href, `/sponsor/${KEY}/`);
+      assert.equal(p.bottomCta, null, "never twice");
     });
 
     const hardware = await mkSponsor("hardware");
@@ -101,19 +114,31 @@ async function main() {
       assert.equal(p.supporting[0].sponsors[0].description, null, "supporting level doesn't show descriptions");
       const json = JSON.stringify(p);
       for (const secret of ["150000", "25000", "private.example", "330-555", "PRIVATE", "priceCents"]) assert.ok(!json.includes(secret), secret);
-      assert.ok(p.cta, "one supporting spot still open");
+      assert.equal(p.topCta, null, "a live presenting sponsor replaces the opportunity");
+      assert.ok(p.bottomCta, "one supporting spot still open → invitation at the bottom");
+    });
+
+    await test("placement settings: supporting and presenting placements can be hidden per resource", async () => {
+      await db.sponsorshipResource.update({ where: { id: res.id }, data: { supportingPlacement: "hidden" } });
+      let p = (await SV.getPublicSponsorship(KEY))!;
+      assert.deepEqual(p.supporting, []); assert.equal(p.presenting.length, 1);
+      await db.sponsorshipResource.update({ where: { id: res.id }, data: { supportingPlacement: "bottom", presentingPlacement: "hidden" } });
+      p = (await SV.getPublicSponsorship(KEY))!;
+      assert.deepEqual(p.presenting, []); assert.equal(p.supporting.length, 1);
+      await db.sponsorshipResource.update({ where: { id: res.id }, data: { presentingPlacement: "below_header" } });
     });
 
     await test("invitation hides when every level is full, when inquiries are off; everything hides when sponsorships are off; paused and future sponsors hidden", async () => {
       const fut = await db.sponsorshipAgreement.create({ data: { sponsorId: bakery.id, resourceId: res.id, levelId: supportLevel.id, startsAt: new Date(now.getTime() + 5 * day), priceCents: 0 } });
       let p = (await SV.getPublicSponsorship(KEY))!;
-      assert.equal(p.cta, null, "presenting 1/1, supporting 2/2 (a future agreement holds its spot)");
+      assert.equal(p.topCta ?? p.bottomCta, null, "presenting 1/1, supporting 2/2 (a future agreement holds its spot)");
       assert.ok(!JSON.stringify(p).includes("bakery"), "future sponsor not shown yet");
       await db.sponsorshipAgreement.update({ where: { id: fut.id }, data: { status: "inactive" } });
       p = (await SV.getPublicSponsorship(KEY))!;
-      assert.ok(p.cta, "a paused agreement frees the spot");
+      assert.ok(p.bottomCta, "a paused agreement frees the spot");
       await db.sponsorshipResource.update({ where: { id: res.id }, data: { inquiriesEnabled: false } });
-      assert.equal((await SV.getPublicSponsorship(KEY))!.cta, null);
+      const off = (await SV.getPublicSponsorship(KEY))!;
+      assert.equal(off.topCta ?? off.bottomCta, null);
       await db.sponsorshipResource.update({ where: { id: res.id }, data: { inquiriesEnabled: true, enabled: false } });
       assert.equal(await SV.getPublicSponsorship(KEY), null);
       assert.ok(await SV.getPublicSponsorship(KEY, new Date(), { preview: true }), "admin preview still works");

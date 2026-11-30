@@ -19,7 +19,7 @@ import { SUBSCRIBE_PAGE, SUBSCRIBE_PATH } from "@/lib/newsletter/copy";
  */
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
 
-async function logoDataUrl() {
+export async function logoDataUrl() {
   let png: Buffer;
   try {
     const s = await getSettings();

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { lightsSeasonActive } from "@/lib/lights/shared";
 
 export type NavItem = { label: string; href: string; newTab?: boolean };
 
@@ -26,6 +27,10 @@ export const DEFAULT_FOOTER_NAV: NavItem[] = [
 export const DEFAULT_MOBILE_NAV: NavItem[] = [...DEFAULT_HEADER_NAV, { label: "Newsletter", href: "/subscribe" }];
 
 export async function getMenu(location: "HEADER" | "FOOTER" | "MOBILE"): Promise<NavItem[]> {
+  return withSeasonalLinks(location, await getMenuItems(location));
+}
+
+async function getMenuItems(location: "HEADER" | "FOOTER" | "MOBILE"): Promise<NavItem[]> {
   try {
     const items = await db.menuItem.findMany({ where: { location, isVisible: true, parentId: null }, orderBy: { sortOrder: "asc" } });
     if (items.length) return items.map((i) => ({ label: i.label, href: i.href, newTab: i.openInNewTab }));
@@ -33,4 +38,20 @@ export async function getMenu(location: "HEADER" | "FOOTER" | "MOBILE"): Promise
   if (location === "FOOTER") return DEFAULT_FOOTER_NAV;
   if (location === "MOBILE") return DEFAULT_MOBILE_NAV;
   return DEFAULT_HEADER_NAV;
+}
+
+export const CHRISTMAS_LIGHTS_LINK: NavItem = { label: "Christmas Lights", href: "/lights/" };
+
+/**
+ * Seasonal links added in code (no menu edit needed, gone after the season): Christmas Lights right after
+ * "Things to Do" in the header and phone menus from Nov 1 to Jan 10 (the footer's Explore column lists the header
+ * links, so it appears there too). Skipped when a menu already links to /lights/.
+ */
+export function withSeasonalLinks(location: "HEADER" | "FOOTER" | "MOBILE", items: NavItem[], now = new Date()): NavItem[] {
+  if (location === "FOOTER" || !lightsSeasonActive(now)) return items;
+  if (items.some((i) => i.href.replace(/\/$/, "") === "/lights")) return items;
+  const at = items.findIndex((i) => i.href.replace(/\/$/, "") === "/things-to-do");
+  const out = [...items];
+  out.splice(at >= 0 ? at + 1 : out.length, 0, CHRISTMAS_LIGHTS_LINK);
+  return out;
 }

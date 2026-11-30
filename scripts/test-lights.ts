@@ -72,6 +72,19 @@ async function main() {
     assert.equal(L.tourShareUrl("https://tcountyconnect.com/", ["a-b", "c"]), "https://tcountyconnect.com/lights/?tour=a-b,c");
   });
 
+  await test("seasonal navigation: Christmas Lights right after Things to Do, Nov 1 – Jan 10 only, never twice", async () => {
+    const { withSeasonalLinks } = await import("@/components/site/nav-data");
+    const menu = [{ label: "Home", href: "/" }, { label: "Things to Do", href: "/things-to-do/" }, { label: "Jobs", href: "/jobs/" }];
+    const dec = withSeasonalLinks("HEADER", menu, new Date("2026-12-05T15:00:00Z"));
+    assert.deepEqual(dec.map((i) => i.label), ["Home", "Things to Do", "Christmas Lights", "Jobs"]);
+    assert.equal(dec[2].href, "/lights/");
+    assert.equal(withSeasonalLinks("MOBILE", menu, new Date("2027-01-10T15:00:00Z")).length, 4);
+    assert.equal(withSeasonalLinks("HEADER", menu, new Date("2027-01-11T15:00:00Z")).length, 3, "gone after Jan 10");
+    assert.equal(withSeasonalLinks("HEADER", menu, new Date("2026-07-04T15:00:00Z")).length, 3);
+    assert.equal(withSeasonalLinks("HEADER", [...menu, { label: "Lights", href: "/lights" }], new Date("2026-12-05T15:00:00Z")).length, 4, "not added twice");
+    assert.equal(withSeasonalLinks("HEADER", [{ label: "Home", href: "/" }], new Date("2026-12-05T15:00:00Z")).at(-1)!.href, "/lights/", "appended without Things to Do");
+  });
+
   await test("publishing rules: a nominated private home needs the owner's permission; declined never publishes; a pin is required", () => {
     const base = { category: "residential", relationship: "nominating", permissionStatus: "unverified", latitude: 40.5, longitude: -81.4 };
     assert.match(L.publishBlocker(base)!, /owner's permission/);

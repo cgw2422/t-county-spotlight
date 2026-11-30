@@ -201,6 +201,16 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
   const favIds = useMemo(() => new Set([...local.filter((e) => e.type === "LIGHT_DISPLAY").map((e) => e.targetId), ...[...memberKeys].filter((k) => k.startsWith("LIGHT_DISPLAY:")).map((k) => k.slice(14))]), [local, memberKeys]);
 
   useEffect(() => { sendTrack({ type: "view_lights" }); }, []);
+  // The floating Map/List button appears once the displays are on screen (it never covers the page header).
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [atResults, setAtResults] = useState(false);
+  useEffect(() => {
+    const el = resultsRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setAtResults(e.isIntersecting), { rootMargin: "0px 0px -35% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [displays.length]);
   useEffect(() => { if (sharedIds.length) setTourOpen(true); }, [sharedIds.length]); // eslint-disable-line react-hooks/set-state-in-effect
 
   const filtered = useMemo(() => {
@@ -262,8 +272,20 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
     </div>
   );
 
+  if (!displays.length) {
+    // Nothing approved yet: a short note instead of an empty map, filters and list.
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center" data-testid="lights-empty">
+        <p className="font-display text-xl font-bold text-navy-900">Displays for this season are coming soon</p>
+        <p className="mx-auto mt-2 max-w-md text-slate-600">We’re adding light displays as they’re approved. Know one worth a drive? Share it and it could be one of the first on the map.</p>
+        <Link href="/lights/submit/" className="btn-primary mt-4">Submit a display</Link>
+      </div>
+    );
+  }
+
+  const few = filtered.length <= 2;
   return (
-    <div className="pb-28">
+    <div className={cn("pb-20", tourStops.length || tourOpen ? "lg:pb-28" : "lg:pb-4")}>
       {/* Community favorites */}
       {favorites.length > 0 && (
         <section className="mb-8" aria-labelledby="fav-heading" data-testid="community-favorites">
@@ -296,10 +318,6 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
           <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-navy-900 lg:hidden" data-testid="filters-toggle">
             <SlidersHorizontal className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Filters</span>{active ? ` (${active})` : ""}
           </button>
-          <div className="inline-flex rounded-xl border border-slate-300 p-0.5 lg:hidden" role="tablist" aria-label="View">
-            <button type="button" role="tab" aria-selected={view === "list"} onClick={() => setView("list")} className={cn("inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold", view === "list" ? "bg-navy-900 text-white" : "text-navy-900")} data-testid="view-list"><List className="h-4 w-4" /> List</button>
-            <button type="button" role="tab" aria-selected={view === "map"} onClick={() => setView("map")} className={cn("inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold", view === "map" ? "bg-navy-900 text-white" : "text-navy-900")} data-testid="view-map"><MapIcon className="h-4 w-4" /> Map</button>
-          </div>
         </div>
         <div className={cn("mt-3 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid lg:grid-cols-6", showFilters ? "grid" : "hidden")} data-testid="lights-filters">
           <select aria-label="Community" value={community} onChange={(e) => setCommunity(e.target.value)} className={select_} data-testid="filter-community">
@@ -324,11 +342,11 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
 
 
       {/* List + map: side by side on large screens, switchable on phones */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+      <div ref={resultsRef} className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
         <div className={cn(view === "map" && "hidden lg:block")}>{listColumn}</div>
         <div className={cn("lg:block", view === "list" && "hidden")}>
           <div className="lg:sticky lg:top-40">
-            <LightsMap points={points} selectedId={selected} tourIds={stops} onSelect={select} fitKey={fitKey} className="h-[calc(100svh-15rem)] min-h-[360px] lg:h-[calc(100vh-12rem)]" />
+            <LightsMap points={points} selectedId={selected} tourIds={stops} onSelect={select} fitKey={fitKey} className={cn("h-[calc(100svh-13rem)] min-h-[360px]", few ? "lg:h-[420px]" : "lg:h-[min(calc(100vh-12rem),680px)]")} />
             {selectedDisplay && (
               <div className="card mt-3 flex items-center gap-3 p-3" data-testid="map-selected">
                 <span className="text-2xl" aria-hidden>{CATEGORY_EMOJI[selectedDisplay.category]}</span>
@@ -344,10 +362,10 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
       </div>
 
       {/* My Tour: a bar at the bottom of the screen that opens a panel */}
-      <div className={cn("fixed inset-x-0 bottom-[calc(4.5rem+var(--safe-bottom,0px))] z-30 px-3 lg:bottom-4", !tourOpen && !tourStops.length && "hidden")} data-testid="tour-bar">
+      <div className={cn("pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+var(--safe-bottom,0px))] z-30 px-3 lg:bottom-4", !tourOpen && !tourStops.length && "lg:hidden")} data-testid="tour-bar">
         <div className="mx-auto max-w-3xl">
           {tourOpen && (
-            <section className="mb-2 max-h-[65vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl" aria-label="My Tour" data-testid="tour-panel">
+            <section className="pointer-events-auto mb-2 max-h-[65vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl" aria-label="My Tour" data-testid="tour-panel">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold text-navy-900"><Route className="h-5 w-5 text-red-600" /> My Tour</h2>
                 <button type="button" onClick={() => setTourOpen(false)} className="grid h-10 w-10 place-items-center rounded-full hover:bg-slate-100" aria-label="Close tour"><X className="h-5 w-5" /></button>
@@ -398,10 +416,19 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
               )}
             </section>
           )}
-          <button type="button" onClick={() => setTourOpen((v) => !v)} aria-expanded={tourOpen} data-testid="tour-open"
-            className="ml-auto flex min-h-12 items-center gap-2 rounded-full bg-red-600 px-5 font-display text-sm font-bold text-white shadow-xl ring-4 ring-white hover:bg-red-700">
-            <Route className="h-5 w-5" /> My Tour{tourStops.length ? ` (${tourStops.length})` : ""}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Phones: the list comes first; one tap switches to the map and back. */}
+            <button type="button" onClick={() => setView(view === "list" ? "map" : "list")} data-testid={view === "list" ? "view-map" : "view-list"}
+              className={cn("pointer-events-auto mx-auto flex min-h-12 items-center gap-2 rounded-full bg-navy-900 px-5 font-display text-sm font-bold text-white shadow-xl ring-4 ring-white transition-opacity lg:hidden", !atResults && view === "list" && "pointer-events-none invisible opacity-0")}>
+              {view === "list" ? <><MapIcon className="h-5 w-5" /> Map</> : <><List className="h-5 w-5" /> List</>}
+            </button>
+            {(tourStops.length > 0 || tourOpen) && (
+              <button type="button" onClick={() => setTourOpen((v) => !v)} aria-expanded={tourOpen} data-testid="tour-open"
+                className="pointer-events-auto ml-auto flex min-h-12 items-center gap-2 rounded-full bg-red-600 px-5 font-display text-sm font-bold text-white shadow-xl ring-4 ring-white hover:bg-red-700">
+                <Route className="h-5 w-5" /> My Tour{tourStops.length ? ` (${tourStops.length})` : ""}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

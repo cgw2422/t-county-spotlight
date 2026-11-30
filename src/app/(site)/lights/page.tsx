@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Camera, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import { buildMetadata } from "@/components/public/seo";
 import { JsonLd } from "@/components/public/json-ld";
-import { NewsletterSignup } from "@/components/newsletter/newsletter-signup";
 import { ChristmasCountdown } from "@/components/lights/countdown";
 import { LightsGuide, ShareButton } from "@/components/lights/guide";
 import { absoluteUrl } from "@/lib/utils";
 import { getLightsSettings, publicDisplays } from "@/lib/lights/server";
-import { PresentingSponsor, ResourcePageView, ResourceSponsors } from "@/components/sponsorships/sponsor-blocks";
+import { ResourcePageView, ResourceSponsors, SponsorBand } from "@/components/sponsorships/sponsor-blocks";
+import { ResourceNewsletter } from "@/components/newsletter/resource-newsletter";
 import { lightHref, SAFETY_REMINDER } from "@/lib/lights/shared";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: `${s.title} ${s.season}: Map, Tours & Favorites`,
     description: "Find Christmas light displays across Tuscarawas County on a map: homes, neighborhoods, drive-throughs and music shows. Plan a driving tour, save favorites and vote for the best.",
     path: "/lights/",
-    image: absoluteUrl("/api/lights/og/"),
+    image: absoluteUrl("/lights/share-image.png"),
   });
 }
 
@@ -61,18 +61,17 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
             <Link href="/lights/submit/" className="btn-accent"><Camera className="h-4 w-4" /> Submit a display</Link>
             <ShareButton url={`${site}/lights/`} title={settings.title} label="Share the guide" event="share_lights" className="border-white/30 bg-white/10 text-white hover:border-white/60" />
           </div>
-          <PresentingSponsor resource="christmas-lights" className="mt-8" />
         </div>
       </section>
 
-      <div className="container-page py-8">
+      <div className="container-page py-6 sm:py-8">
+        <SponsorBand resource="christmas-lights" className="mb-5" />
         <div className="mb-6 flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="safety-reminder">
           <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" />
           <p><strong>Be a good neighbor.</strong> {SAFETY_REMINDER}</p>
         </div>
         <LightsGuide
           displays={displays} season={settings.season} siteUrl={site} communities={communities} initialTour={initialTour}
-          newsletter={<NewsletterSignup source="lights" variant="compact" title="Get holiday happenings in your inbox" subtitle="Light displays, holiday events and what's happening around Tuscarawas County. Optional: the guide is free to use either way." />}
         />
         <section className="mt-12 grid gap-4 sm:grid-cols-2">
           <div className="card p-6">
@@ -88,6 +87,7 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
         </section>
         <ResourceSponsors resource="christmas-lights" className="mt-10" />
       </div>
+      <ResourceNewsletter source="lights" title="Don't Miss the Best Christmas Lights!" subtitle="Get updates when new light displays are added to the map, plus holiday events happening around Tuscarawas County. Free, and you can unsubscribe anytime." />
     </>
   );
 }

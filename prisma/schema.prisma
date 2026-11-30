@@ -2173,6 +2173,13 @@ model SponsorshipResource {
   seasonEnd        String?
   /// dark | light (seasonal pages can use a darker, festive treatment)
   theme            String   @default("light")
+  /// Presenting sponsor band: below_header (directly under the page header) | hidden
+  presentingPlacement String @default("below_header")
+  /// Supporting sponsors: bottom (near the end of the resource) | hidden
+  supportingPlacement String @default("bottom")
+  /// The single "Become a Sponsor" invitation: auto (in the top band while the presenting spot is open, otherwise
+  /// at the bottom) | top | bottom | none
+  ctaPlacement        String @default("auto")
   sortOrder        Int      @default(0)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt

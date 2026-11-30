@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${d.name} – Christmas Lights in ${d.community}`,
     description: truncate(`${CATEGORY_LABEL[d.category]} in ${d.community}. ${d.description}`, 200),
     path: lightHref(d),
-    image: d.photos[0] ? absoluteUrl(d.photos[0]) : absoluteUrl(`/api/lights/og/?d=${encodeURIComponent(d.slug)}`),
+    image: d.photos[0] ? absoluteUrl(d.photos[0]) : absoluteUrl(`/lights/share-image.png?d=${encodeURIComponent(d.slug)}`),
   });
 }
 

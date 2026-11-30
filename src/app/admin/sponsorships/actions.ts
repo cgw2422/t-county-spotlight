@@ -10,7 +10,7 @@ import { convertInquiry } from "@/lib/sponsorships/admin";
 import { ensureSponsorshipSetup, renewAgreement, syncPaymentStatus } from "@/lib/sponsorships/server";
 import {
   ACTIVITY_KINDS, AGREEMENT_STATUSES, BENEFIT_KINDS, BENEFIT_LABEL, DISPLAY_STYLES, INQUIRY_SOURCES, INQUIRY_STATUSES, INQUIRY_STATUS_LABEL,
-  PAYMENT_METHODS, PAYMENT_STATUSES, TERM_TYPES, derivePaymentStatus, isOneOf, parseMoney, termEnd,
+  PAYMENT_METHODS, PAYMENT_STATUSES, TERM_TYPES, derivePaymentStatus, isOneOf, parseMoney, termEnd, CTA_PLACEMENTS, PRESENTING_PLACEMENTS, SUPPORTING_PLACEMENTS,
 } from "@/lib/sponsorships/shared";
 
 const B = "/admin/sponsorships";
@@ -37,6 +37,9 @@ export async function saveResourceAction(_: ActionState, fd: FormData): Promise<
       ctaHeadline: line(fd, "ctaHeadline", 120) || null, ctaDescription: txt(fd, "ctaDescription", 400) || null, ctaButton: line(fd, "ctaButton", 40) || null,
       periodType, seasonStart: mmdd(fd.get("seasonStart")), seasonEnd: mmdd(fd.get("seasonEnd")), theme: fd.get("theme") === "dark" ? "dark" : "light",
       path: path ? (path.startsWith("/") ? path : `/${path}`).slice(0, 120) : null, sortOrder: Number(fd.get("sortOrder") ?? 0) || 0,
+      ...(isOneOf(PRESENTING_PLACEMENTS, fd.get("presentingPlacement")) ? { presentingPlacement: String(fd.get("presentingPlacement")) } : {}),
+      ...(isOneOf(SUPPORTING_PLACEMENTS, fd.get("supportingPlacement")) ? { supportingPlacement: String(fd.get("supportingPlacement")) } : {}),
+      ...(isOneOf(CTA_PLACEMENTS, fd.get("ctaPlacement")) ? { ctaPlacement: String(fd.get("ctaPlacement")) } : {}),
     },
   });
   await audit(user.id, "sponsorship.resource_updated", "SponsorshipResource", r.id, { key, enabled: fd.get("enabled") === "on" });
