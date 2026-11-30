@@ -3,7 +3,7 @@
  * Server-side resolution lives in `src/lib/saved.ts`.
  */
 
-export const SAVED_KINDS = ["EVENT", "BUSINESS", "PROMOTION", "GARAGE_SALE", "ARTICLE", "PULSE", "ORGANIZATION"] as const;
+export const SAVED_KINDS = ["EVENT", "BUSINESS", "PROMOTION", "GARAGE_SALE", "ARTICLE", "PULSE", "ORGANIZATION", "LIGHT_DISPLAY"] as const;
 export type SavedKind = (typeof SAVED_KINDS)[number];
 
 export function isSavedKind(v: unknown): v is SavedKind {
@@ -27,6 +27,7 @@ export const SAVED_SECTIONS: { type: SavedKind; title: string; slug: string }[] 
   { type: "ARTICLE", title: "Articles", slug: "articles" },
   { type: "PULSE", title: "Community Pulse", slug: "community-pulse" },
   { type: "ORGANIZATION", title: "Nonprofits & churches", slug: "nonprofits" },
+  { type: "LIGHT_DISPLAY", title: "Christmas lights", slug: "christmas-lights" },
 ];
 
 /** A saved item resolved to public, display-ready fields only (safe to send to the browser). */

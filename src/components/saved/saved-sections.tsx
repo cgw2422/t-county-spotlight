@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Bookmark, Building2, CalendarDays, FileText, MessagesSquare, Store, Tag, Trash2, Truck, type LucideIcon } from "lucide-react";
+import { Bookmark, Building2, CalendarDays, FileText, MessagesSquare, Sparkles, Store, Tag, Trash2, Truck, type LucideIcon } from "lucide-react";
 import { SmartImage } from "@/components/ui/smart-image";
 import { EmptyState } from "@/components/ui/empty-state";
 import { OhioMark } from "@/components/site/logo";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { SAVED_SECTIONS, type ResolvedSaved, type SavedKind } from "@/lib/saved-shared";
 
 const ICONS: Record<SavedKind, LucideIcon> = {
-  EVENT: CalendarDays, BUSINESS: Store, PROMOTION: Tag, GARAGE_SALE: Tag, ARTICLE: FileText, PULSE: MessagesSquare, ORGANIZATION: Building2,
+  EVENT: CalendarDays, BUSINESS: Store, PROMOTION: Tag, GARAGE_SALE: Tag, ARTICLE: FileText, PULSE: MessagesSquare, ORGANIZATION: Building2, LIGHT_DISPLAY: Sparkles,
 };
 
 /** Display order within a section: current first (soonest / newest), then past and unavailable ("Past"). */

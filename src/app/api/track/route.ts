@@ -40,8 +40,12 @@ const ALLOWED = new Set([
   "register_view", "register_start",
   // A signed-in member's visit, once per device per day (no target; aggregate only — the account is never sent).
   "returning_member",
+  // T County Christmas Lights: guide views, tour opens and guide shares (no target); display views, directions and
+  // shares (targetType "LIGHT_DISPLAY", targetId = a published display).
+  "view_lights", "light_tour_open", "share_lights", "view_light_display", "click_light_directions", "share_light_display",
 ]);
-const TARGET_TYPES = new Set(["BUSINESS", "EVENT", "PROMOTION", "ARTICLE", "JOB", "PULSE", "GARAGE_SALE", "COMMUNITY", "SEARCH", "EVENTS_VIEW", "COLLECTION", "VISIT", "PWA", "REGISTER"]);
+const LIGHT_DISPLAY_EVENTS = new Set(["view_light_display", "click_light_directions", "share_light_display"]);
+const TARGET_TYPES = new Set(["BUSINESS", "EVENT", "PROMOTION", "ARTICLE", "JOB", "PULSE", "GARAGE_SALE", "COMMUNITY", "SEARCH", "EVENTS_VIEW", "COLLECTION", "VISIT", "PWA", "REGISTER", "LIGHT_DISPLAY"]);
 /** Small fixed vocabularies for aggregate targets. */
 const EVENTS_VIEWS = new Set(["all", "today", "tonight", "tomorrow", "weekend", "week", "month", "calendar", "range"]);
 const FIXED_TARGETS: Record<string, { targetType: string | null; ids: Set<string> | null }> = {
@@ -57,6 +61,9 @@ const FIXED_TARGETS: Record<string, { targetType: string | null; ids: Set<string
   register_view: { targetType: "REGISTER", ids: new Set(REGISTER_SOURCES) },
   register_start: { targetType: "REGISTER", ids: new Set(REGISTER_SOURCES) },
   returning_member: { targetType: null, ids: null },
+  view_lights: { targetType: null, ids: null },
+  light_tour_open: { targetType: null, ids: null },
+  share_lights: { targetType: null, ids: null },
 };
 /** Non-view signals that are still counted at most once per visitor per day. */
 const ONCE_PER_DAY = new Set(["visit", "pwa_launch", "pwa_installed", "install_prompt_shown", "install_prompt_accepted", "register_view", "register_start", "returning_member"]);
@@ -136,6 +143,13 @@ export async function POST(req: Request) {
     if (body.type !== "view_collection" || body.targetType !== "COLLECTION" || !body.targetId || body.businessId) return new NextResponse(null, { status: 400 });
     const col = await db.exploreCollection.findFirst({ where: { id: body.targetId, status: "PUBLISHED" }, select: { id: true } });
     if (!col) return new NextResponse(null, { status: 204 });
+  }
+
+  // Christmas lights display signals must reference a real, published display.
+  if (LIGHT_DISPLAY_EVENTS.has(body.type) || body.targetType === "LIGHT_DISPLAY") {
+    if (!LIGHT_DISPLAY_EVENTS.has(body.type) || body.targetType !== "LIGHT_DISPLAY" || !body.targetId || body.businessId) return new NextResponse(null, { status: 400 });
+    const d = await db.lightDisplay.findFirst({ where: { id: body.targetId, status: "published" }, select: { id: true } });
+    if (!d) return new NextResponse(null, { status: 204 });
   }
 
   // Searches carry only a small number (result types with results) — never the query.

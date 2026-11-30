@@ -1,4 +1,5 @@
 import "server-only";
+import { CATEGORIES as LIGHT_CATEGORIES, CATEGORY_SHORT, isOneOf, lightHref } from "@/lib/lights/shared";
 import { db } from "./db";
 import { expandOccurrences } from "./events";
 import { promotionBusinessWhere, promotionStatus, publicPromotionWhere } from "./promotions";
@@ -57,6 +58,11 @@ export async function findSaveableTarget(type: SavedKind | "BUSINESS_FOLLOW", ta
       const o = await db.organization.findFirst({ where: publicOrgWhere({ id: targetId }), select: { id: true } });
       return o ? { businessId: null } : null;
     }
+    case "LIGHT_DISPLAY": {
+      // Published displays (any season: a favorite from last year stays on the Saved page, marked as past).
+      const d = await db.lightDisplay.findFirst({ where: { id: targetId, status: opts.allowEnded ? { in: ["published", "archived"] } : "published" }, select: { id: true } });
+      return d ? { businessId: null } : null;
+    }
     case "PULSE": {
       const p = await db.communityPulse.findFirst({ where: publicPulseWhere({ id: targetId }, { includeArchived: true }), select: { id: true } });
       return p ? { businessId: null } : null;
@@ -106,7 +112,7 @@ export async function resolveSavedItems(refs: SavedRef[], now = new Date()): Pro
   const has = (t: SavedKind) => refs.some((r) => r.type === t);
   const todayStart = startOfNyDay(todayKey(now));
 
-  const [businesses, events, promos, articles, sales, orgs, pulses] = await Promise.all([
+  const [businesses, events, promos, articles, sales, orgs, pulses, lights] = await Promise.all([
     has("BUSINESS") ? db.business.findMany({ where: publicBusinessWhere({ id: { in: ids("BUSINESS") } }), select: { id: true, slug: true, name: true, city: true, logoUrl: true, coverUrl: true, isFoodTruck: true, cuisine: true, tagline: true } }) : [],
     has("EVENT") ? db.event.findMany({ where: { id: { in: ids("EVENT") }, status: "PUBLISHED", deletedAt: null }, select: { id: true, slug: true, title: true, startAt: true, endAt: true, allDay: true, recurrence: true, imageUrl: true, locationName: true, city: true } }) : [],
     has("PROMOTION") ? promotionBusinessWhere(now).then((business) => db.promotion.findMany({ where: { id: { in: ids("PROMOTION") }, deletedAt: null, business }, select: { id: true, slug: true, title: true, imageUrl: true, status: true, startsAt: true, endsAt: true, business: { select: { name: true, city: true, logoUrl: true } } } })) : [],
@@ -114,6 +120,7 @@ export async function resolveSavedItems(refs: SavedRef[], now = new Date()): Pro
     has("GARAGE_SALE") ? db.garageSale.findMany({ where: { id: { in: ids("GARAGE_SALE") }, status: "PUBLISHED" }, select: garageSaleCardSelect }) : [],
     has("ORGANIZATION") ? db.organization.findMany({ where: publicOrgWhere({ id: { in: ids("ORGANIZATION") } }), select: { id: true, slug: true, name: true, kind: true, city: true, logoUrl: true, coverUrl: true, tagline: true } }) : [],
     has("PULSE") ? db.communityPulse.findMany({ where: publicPulseWhere({ id: { in: ids("PULSE") } }, { includeArchived: true }), select: { id: true, slug: true, title: true, featuredImageUrl: true, publishedAt: true, category: { select: { name: true } } } }) : [],
+    has("LIGHT_DISPLAY") ? db.lightDisplay.findMany({ where: { id: { in: ids("LIGHT_DISPLAY") }, status: { in: ["published", "archived"] } }, select: { id: true, slug: true, name: true, community: true, category: true, photos: true, status: true, hours: true } }) : [],
   ]);
 
   // Next scheduled stop for saved food trucks.
@@ -127,7 +134,7 @@ export async function resolveSavedItems(refs: SavedRef[], now = new Date()): Pro
   const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
   const maps = {
     BUSINESS: byId(businesses), EVENT: byId(events), PROMOTION: byId(promos), ARTICLE: byId(articles),
-    GARAGE_SALE: byId(sales), ORGANIZATION: byId(orgs), PULSE: byId(pulses),
+    GARAGE_SALE: byId(sales), ORGANIZATION: byId(orgs), PULSE: byId(pulses), LIGHT_DISPLAY: byId(lights),
   };
 
   return refs.map((ref): ResolvedSaved => {
@@ -194,6 +201,15 @@ export async function resolveSavedItems(refs: SavedRef[], now = new Date()): Pro
         const o = maps.ORGANIZATION.get(ref.targetId);
         if (!o) return gone(ref, savedAtMs);
         return { ...base, title: o.name, href: orgHref(o), image: o.logoUrl || o.coverUrl, dateLabel: null, location: o.city || "Tuscarawas County", badge: KIND_LABEL[o.kind] ?? null, detail: o.tagline };
+      }
+      case "LIGHT_DISPLAY": {
+        const d = maps.LIGHT_DISPLAY.get(ref.targetId);
+        if (!d) return gone(ref, savedAtMs);
+        const ended = d.status !== "published";
+        return {
+          ...base, ended, statusLabel: ended ? "Past season" : null, title: d.name, href: ended ? null : lightHref(d), image: d.photos[0] ?? null,
+          dateLabel: d.hours, location: d.community, badge: isOneOf(LIGHT_CATEGORIES, d.category) ? CATEGORY_SHORT[d.category] : null,
+        };
       }
       case "PULSE": {
         const p = maps.PULSE.get(ref.targetId);

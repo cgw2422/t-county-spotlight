@@ -7,7 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { findSaveableTarget } from "@/lib/saved";
 
 const schema = z.object({
-  type: z.enum(["BUSINESS", "EVENT", "PROMOTION", "ARTICLE", "GARAGE_SALE", "ORGANIZATION", "PULSE", "BUSINESS_FOLLOW"]),
+  type: z.enum(["BUSINESS", "EVENT", "PROMOTION", "ARTICLE", "GARAGE_SALE", "ORGANIZATION", "PULSE", "LIGHT_DISPLAY", "BUSINESS_FOLLOW"]),
   targetId: z.string().min(1).max(40),
   action: z.enum(["save", "unsave", "follow", "unfollow"]),
 });

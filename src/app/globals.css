@@ -231,3 +231,14 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
   .nl-web .nl-promo-head { margin: 0; font-family: var(--font-heading); font-size: 1.4rem; font-weight: 700; line-height: 1.3; color: #fff; }
   .nl-web .nl-promo .nl-text a { color: #fff; }
 }
+
+/* T County Christmas Lights map pins (Leaflet divIcons; no image assets). The pin is a rotated teardrop; its
+   content is turned back upright. */
+.tcl-pin-wrap { background: none; border: 0; }
+.tcl-pin { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9999px 9999px 9999px 2px; transform: rotate(-45deg);
+  background: #fff; border: 3px solid #0b2340; box-shadow: 0 3px 8px rgb(0 0 0 / .3); font-size: 17px; line-height: 1; transition: transform .15s; }
+.tcl-pin > i { font-style: normal; transform: rotate(45deg); }
+.tcl-pin > b { transform: rotate(45deg); font: 700 14px/1 Montserrat, sans-serif; }
+.tcl-pin--featured { border-color: #d4a017; }
+.tcl-pin--selected { border-color: #c8102e; background: #fff4f4; transform: rotate(-45deg) scale(1.2); }
+.tcl-pin--stop { background: #c8102e; border-color: #fff; color: #fff; }

@@ -32,6 +32,8 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
   { path: "/events/submit/", priority: 0.4, changeFrequency: "monthly" },
   { path: "/garage-sales/", priority: 0.8, changeFrequency: "daily" },
   { path: "/garage-sales/submit/", priority: 0.4, changeFrequency: "monthly" },
+  { path: "/lights/", priority: 0.7, changeFrequency: "daily" },
+  { path: "/lights/submit/", priority: 0.3, changeFrequency: "monthly" },
   { path: "/submit/", priority: 0.4, changeFrequency: "monthly" },
   { path: "/new/", priority: 0.7, changeFrequency: "daily" },
   { path: "/newsletter/", priority: 0.6, changeFrequency: "weekly" },
@@ -63,6 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...pulses.map((p) => ({ url: absoluteUrl(pulseHref(p)), lastModified: p.resultsUpdatedAt && p.resultsUpdatedAt > p.updatedAt ? p.resultsUpdatedAt : p.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),
       ...jobs.map((j) => ({ url: absoluteUrl(jobHref(j)), lastModified: j.updatedAt, changeFrequency: "weekly" as const, priority: 0.4 })),
       ...(await givesSitemapEntries()),
+      ...(await lightsSitemapEntries()),
       // Explore collections: published and with at least one visible item (never empty ones).
       ...(await getPublicCollections(now)).map((c) => ({ url: absoluteUrl(collectionHref(c)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.6 })),
       // Community pages that have at least some listed content (empty ones still render, but are left out here).
@@ -76,4 +79,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("[sitemap]", e);
     return STATIC_ROUTES.map((r) => ({ url: absoluteUrl(r.path), lastModified: now }));
   }
+}
+
+/** Published Christmas light displays of the current season. */
+async function lightsSitemapEntries() {
+  const { getLightsSettings, publicDisplayWhere } = await import("@/lib/lights/server");
+  const { season } = await getLightsSettings();
+  const rows = await db.lightDisplay.findMany({ where: publicDisplayWhere(season), select: { slug: true, updatedAt: true }, take: 2000 });
+  return rows.map((d) => ({ url: absoluteUrl(`/lights/${d.slug}/`), lastModified: d.updatedAt, changeFrequency: "weekly" as const, priority: 0.5 }));
 }

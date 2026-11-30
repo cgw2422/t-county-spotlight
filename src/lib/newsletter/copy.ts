@@ -116,7 +116,7 @@ export const CONSENT_TEXT = DEFAULT_COPY.consentText;
 export const SIGNUP_NEUTRAL_MESSAGE =
   "Check your inbox! If this address isn't subscribed yet, we've sent a link to confirm your subscription. It expires in 48 hours.";
 
-export const SIGNUP_SOURCES = ["homepage", "footer", "article", "event", "pwa", "newsletter_page", "subscribe_page", "account", "admin_invite", "register", "business_application"] as const;
+export const SIGNUP_SOURCES = ["homepage", "footer", "article", "event", "pwa", "newsletter_page", "subscribe_page", "account", "admin_invite", "register", "business_application", "lights"] as const;
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
 /** Sources the public signup form accepts ("register" is only set by the account registration form). */
 export const PUBLIC_SIGNUP_SOURCES = SIGNUP_SOURCES.filter((s) => s !== "admin_invite" && s !== "register" && s !== "business_application");
@@ -137,6 +137,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   admin_invite: "Admin invite",
   register: "Account registration",
   business_application: "Business application",
+  lights: "Christmas Lights guide",
 };
 
 export const TOPICS = [
@@ -165,7 +166,7 @@ export const THANKS_PATH = "/newsletter/thanks/";
  * Native signup form placements (sent to beehiiv as utm_campaign). The browser
  * sends one of these; the server re-checks it against this list.
  */
-export const SIGNUP_PLACEMENTS = ["subscribe_page", "homepage_hero", "homepage", "newsletter_page", "newsletter_issue", "footer", "article", "event", "explore", "account"] as const;
+export const SIGNUP_PLACEMENTS = ["subscribe_page", "homepage_hero", "homepage", "newsletter_page", "newsletter_issue", "footer", "article", "event", "explore", "account", "lights"] as const;
 export type SignupPlacement = (typeof SIGNUP_PLACEMENTS)[number];
 
 /**

@@ -11,7 +11,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
  * suggestions (purpose "suggestion").
  */
 export function ResidentPhotoField({ initial, name = "photos", max = 4, purpose = "garage_sale", help }: {
-  initial: string[]; name?: string; max?: number; purpose?: "garage_sale" | "suggestion"; help?: React.ReactNode;
+  initial: string[]; name?: string; max?: number; purpose?: "garage_sale" | "suggestion" | "lights"; help?: React.ReactNode;
 }) {
   const [photos, setPhotos] = useState<string[]>(initial);
   const [busy, setBusy] = useState(false);

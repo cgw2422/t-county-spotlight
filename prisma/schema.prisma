@@ -58,6 +58,7 @@ model User {
   tokens            VerificationToken[]
   businesses        BusinessOwner[]
   savedItems        SavedItem[]
+  lightTours        LightTour[]
   recommendations   BusinessRecommendation[]
   follows           BusinessFollow[]
   redemptions       PromotionRedemption[]
@@ -594,6 +595,7 @@ enum SavedType {
   GARAGE_SALE
   ORGANIZATION
   PULSE
+  LIGHT_DISPLAY
 }
 
 model SavedItem {
@@ -2020,4 +2022,129 @@ model GovCheckRun {
 
   @@index([startedAt])
   @@index([sourceId, startedAt])
+}
+
+// ───────────── T County Christmas Lights (/lights/) ─────────────
+
+/**
+ * A Christmas light display. Kept from year to year: `season` is the Christmas season (year) it is listed for;
+ * last year's displays are archived and can be reactivated (and re-verified) for a new season.
+ */
+model LightDisplay {
+  id               String    @id @default(cuid())
+  slug             String    @unique
+  name             String
+  /// residential | neighborhood | business | community | music_show | drive_through
+  category         String
+  /// Community (TUSCARAWAS_CITIES value or another local place name)
+  community        String
+  address          String
+  latitude         Float?
+  longitude        Float?
+  /// Set when an admin placed the pin by hand (address lookups never move it again)
+  pinManual        Boolean   @default(false)
+  description      String
+  /// Photo URLs (media store), first = cover
+  photos           String[]  @default([])
+  /// e.g. "Nightly 5–10 p.m."
+  hours            String?
+  startDate        DateTime?
+  endDate          DateTime?
+  /// free | paid | donation
+  admission        String    @default("free")
+  admissionDetails String?
+  /// e.g. "88.5 FM"
+  radioFrequency   String?
+  website          String?
+  /// pending | published | rejected | archived | hidden
+  status           String    @default("pending")
+  season           Int
+  featured         Boolean   @default(false)
+  /// admin | submission
+  origin           String    @default("admin")
+  /// Private (never shown publicly): who submitted it and how they relate to the display
+  submitterEmail   String?
+  /// owner | permission | nominating | public_advertised | admin
+  relationship     String    @default("admin")
+  /// unverified | confirmed | publicly_advertised | declined
+  permissionStatus String    @default("unverified")
+  verifiedAt       DateTime?
+  /// Season the display was last confirmed to be running
+  verifiedSeason   Int?
+  adminNotes       String?
+  rejectionReason  String?
+  loveCount        Int       @default(0)
+  publishedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  loves   LightLove[]
+  reports LightReport[]
+
+  @@index([status, season])
+  @@index([community])
+  @@index([category])
+}
+
+/** One love/recommendation per member or per device. */
+model LightLove {
+  id        String   @id @default(cuid())
+  displayId String
+  display   LightDisplay @relation(fields: [displayId], references: [id], onDelete: Cascade)
+  /// "u:<userId>" or "d:<sha256 of the device id>"
+  voterKey  String
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@unique([displayId, voterKey])
+  @@index([createdAt])
+}
+
+/** A member's saved tour for a season (guests keep theirs on the device). */
+model LightTour {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  season    Int
+  name      String   @default("My Tour")
+  stopIds   String[] @default([])
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([userId, season])
+}
+
+model LightSponsor {
+  id        String   @id @default(cuid())
+  name      String
+  logoUrl   String?
+  url       String?
+  /// presenting | supporting
+  tier      String   @default("supporting")
+  /// hero | below_filters | list | footer
+  position  String   @default("footer")
+  tagline   String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  /// null = every season
+  season    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/** Correction or removal requests from the public (contact details private). */
+model LightReport {
+  id        String    @id @default(cuid())
+  displayId String?
+  display   LightDisplay? @relation(fields: [displayId], references: [id], onDelete: SetNull)
+  /// correction | removal | other
+  kind      String
+  message   String
+  email     String?
+  /// open | resolved
+  status    String    @default("open")
+  resolvedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, createdAt])
 }

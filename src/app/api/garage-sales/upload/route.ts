@@ -12,6 +12,7 @@ const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif
 const PURPOSES: Record<string, { title: string; source: string; filename: string }> = {
   garage_sale: { title: "Garage sale photo", source: "garage_sale", filename: "garage-sale-photo" },
   suggestion: { title: "Community suggestion photo", source: "community_suggestion", filename: "suggestion-photo" },
+  lights: { title: "Christmas lights photo", source: "christmas_lights", filename: "christmas-lights-photo" },
 };
 
 /**
