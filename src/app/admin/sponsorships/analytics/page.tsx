@@ -3,6 +3,7 @@ import { Download, FileText } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, Card } from "@/components/admin/page-header";
+import { AdminExclusionNotice } from "@/components/admin/analytics-notice";
 import { DataTable } from "@/components/admin/data-table";
 import { parseRange, sponsorAnalytics } from "@/lib/sponsorships/admin";
 import { ensureSponsorshipSetup } from "@/lib/sponsorships/server";
@@ -31,6 +32,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Sponsor analytics" back={{ href: "/admin/sponsorships/", label: "Sponsorships" }}
         description="Resource page views count every visit to the page. Sponsor impressions count only when a sponsor's logo was actually on screen (at least half visible for a second). Clicks go through a counted link."
         actions={<a href={`/admin/sponsorships/analytics/export/?${qs}`} className="btn-secondary btn-sm"><Download className="h-4 w-4" /> Export CSV</a>} />
+      <AdminExclusionNotice />
       <form method="get" className="card mb-4 grid grid-cols-2 gap-3 p-3 sm:grid-cols-5" data-testid="sp-filters">
         <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">From</span><input type="date" name="from" defaultValue={day(from)} className="input" /></label>
         <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">To</span><input type="date" name="to" defaultValue={day(to)} className="input" /></label>

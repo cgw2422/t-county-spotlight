@@ -4,6 +4,7 @@ import { HeroBackground, type HeroAppearance } from "./hero-background";
 import { cn } from "@/lib/utils";
 import type { Season } from "@/lib/seasons";
 import { SeasonIcon } from "./season-icon";
+import { Garland, HangingOrnaments, Snowfall } from "@/components/festive/decorations";
 
 /**
  * Homepage hero. Left: headline, description, search, quick links.
@@ -27,11 +28,15 @@ const QUICK_LINKS: { label: string; href: string; needs?: "foodTrucks" | "garage
  * `availability`: the Food trucks / Garage sales chips only show when something is scheduled in the next 7 days
  * (see getHomeAvailability); omitted = all chips (admin preview).
  */
-export function Hero({ headline, sub, appearance, aside, season, availability }: { headline: string; sub: string; appearance?: HeroAppearance | null; aside?: React.ReactNode; season?: { season: Season; eyebrow: string; showAccents: boolean } | null; availability?: { foodTrucks: boolean; garageSales: boolean } }) {
+export function Hero({ headline, sub, appearance, aside, season, availability, festive }: { headline: string; sub: string; appearance?: HeroAppearance | null; aside?: React.ReactNode; season?: { season: Season; eyebrow: string; showAccents: boolean } | null; availability?: { foodTrucks: boolean; garageSales: boolean };
+  /** holiday decorations (Admin → Seasonal themes): snow and garland/ornaments layered over the same hero */
+  festive?: { snow: boolean; decor: boolean; large: boolean } | null }) {
   const links = QUICK_LINKS.filter((l) => !l.needs || !availability || availability[l.needs]);
   return (
     <section className="relative isolate overflow-hidden bg-navy-900">
       <HeroBackground appearance={appearance} />
+      {festive?.snow && <Snowfall className="-z-[5]" />}
+      {festive?.decor && <><Garland className="-top-1.5" large={festive.large} testid="festive-hero-garland" /><HangingOrnaments large={festive.large} /></>}
       <div data-testid="hero-layout" data-has-aside={aside ? "true" : "false"} className={cn("container-page py-14 sm:py-20 lg:py-28", !!aside && "grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-12")}>
         <div className="max-w-3xl" data-testid="hero-main">
           {season && (

@@ -3,6 +3,7 @@ import { BarChart3, Download } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { ANALYTICS_RANGES, analyticsRange, getCommunityAnalytics, getResidentFunnel, type CountRow, type NamedRow } from "@/lib/analytics";
 import { PageHeader, Card } from "@/components/admin/page-header";
+import { AdminExclusionNotice } from "@/components/admin/analytics-notice";
 import { LinkTabs } from "@/components/admin/tabs";
 import { formatDate } from "@/lib/utils";
 import { startOfNyDay } from "@/components/public/dates";
@@ -68,6 +69,7 @@ export default async function CommunityAnalyticsPage({ searchParams }: { searchP
         description="Which community features residents actually use. Aggregate counts of real actions only: no names, emails, IP addresses or cross-day tracking, and nothing is sent when a browser asks not to be tracked."
         actions={<a href={exportHref} className="btn-secondary btn-sm" download><Download className="h-4 w-4" aria-hidden /> Export CSV</a>}
       />
+      <AdminExclusionNotice />
       <LinkTabs items={ANALYTICS_RANGES.map((r) => ({ label: r.label, href: `/admin/analytics/${r.key === "30" ? "" : `?range=${r.key}`}`, active: r.key === range.key }))} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="analytics-tiles">

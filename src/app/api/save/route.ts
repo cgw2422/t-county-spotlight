@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
   }
 
   if (!user) {
-    if (action === "save" && countable) {
+    if (action === "save" && countable && (await shouldRecordAnalytics(req))) {
       // Aggregate count only; never stores the IP (same hashing as /api/track).
       const ua = req.headers.get("user-agent") || "";
       const visitorHash = crypto.createHash("sha256").update(`${ip}|${ua}|${new Date().toISOString().slice(0, 10)}`).digest("hex");
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
     const existing = await db.savedItem.findUnique({ where: { userId_type_targetId: { userId: user.id, type, targetId } } });
     if (!existing) {
       await db.savedItem.create({ data: { userId: user.id, type, targetId } });
-      if (countable) await db.engagementEvent.create({ data: { type: "save", businessId, targetType: type, targetId } }).catch(() => {});
+      if (countable && (await shouldRecordAnalytics(req))) await db.engagementEvent.create({ data: { type: "save", businessId, targetType: type, targetId } }).catch(() => {});
     }
   } else {
     await db.savedItem.deleteMany({ where: { userId: user.id, type, targetId } });

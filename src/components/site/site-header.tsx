@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { MapPin, Search, UserRound } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 import { getSessionUser, isStaff } from "@/lib/auth";
@@ -7,9 +8,12 @@ import { getBrandAssetUrls } from "@/lib/brand-assets";
 import { getMenu } from "./nav-data";
 import { MobileMenu } from "./mobile-menu";
 import { NavLinks } from "./nav-links";
+import { getRequestFestive } from "@/lib/seasonal-theme";
+import { ChristmasLightStrand, SantaHat } from "@/components/festive/decorations";
 
 export async function SiteHeader() {
   const [settings, items, mobileItems, user, brand] = await Promise.all([getSettings(), getMenu("HEADER"), getMenu("MOBILE"), getSessionUser(), getBrandAssetUrls()]);
+  const festive = await getRequestFestive();
   const accountHref = !user ? "/login" : user.mustChangePassword ? "/account/password/?required=1" : isStaff(user) ? "/admin" : user.role === "BUSINESS_OWNER" ? "/dashboard" : "/account";
   return (
     <>
@@ -20,9 +24,15 @@ export async function SiteHeader() {
           </div>
         </div>
       )}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 pt-safe backdrop-blur supports-[backdrop-filter]:bg-white/80">
+      <header className={cn("sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 pt-safe backdrop-blur supports-[backdrop-filter]:bg-white/80", festive && "festive-header")}>
+        {festive?.on.lightStrand && <ChristmasLightStrand twinkle={festive.on.twinkle} className="top-[var(--safe-top)]" />}
         <div className="container-page flex h-16 items-center gap-4 lg:h-[72px]">
-          <Logo src={brand.logoSmall ?? brand.logo} />
+          {festive?.on.logoAccent ? (
+            <span className="relative inline-flex shrink-0" data-testid="festive-logo">
+              <Logo src={brand.logoSmall ?? brand.logo} />
+              <SantaHat className="absolute -left-2.5 -top-2.5 w-7 -rotate-[18deg] sm:-left-3 sm:-top-3 sm:w-8" />
+            </span>
+          ) : <Logo src={brand.logoSmall ?? brand.logo} />}
           <nav aria-label="Main" className="ml-6 hidden flex-1 xl:block">
             <NavLinks items={items} />
           </nav>

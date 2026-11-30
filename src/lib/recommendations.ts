@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import "server-only";
 import crypto from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
@@ -79,7 +80,7 @@ export async function recommendBusiness(user: { id: string; status: string }, bu
     // Unique violation: already recommended — idempotent, no count change.
     count = (await db.business.findUnique({ where: { id: businessId }, select: { recommendationCount: true } }))?.recommendationCount ?? 0;
   }
-  if (changed) await db.engagementEvent.create({ data: { type: "recommend", businessId, targetType: "BUSINESS", targetId: businessId } }).catch(() => {});
+  if (changed && (await shouldRecordAnalytics())) await db.engagementEvent.create({ data: { type: "recommend", businessId, targetType: "BUSINESS", targetId: businessId } }).catch(() => {});
   return { ok: true, recommended: true, changed, count: visibleRecommendationCount({ recommendationCount: count }), disabled: false };
 }
 
@@ -94,7 +95,7 @@ export async function unrecommendBusiness(userId: string, businessId: string): P
     return { removed: del.count, cur };
   });
   if (!out.cur) return { ok: false, status: 404, code: "not_found", error: "Business not found." };
-  if (out.removed > 0) await db.engagementEvent.create({ data: { type: "unrecommend", businessId, targetType: "BUSINESS", targetId: businessId } }).catch(() => {});
+  if (out.removed > 0 && (await shouldRecordAnalytics())) await db.engagementEvent.create({ data: { type: "unrecommend", businessId, targetType: "BUSINESS", targetId: businessId } }).catch(() => {});
   return { ok: true, recommended: false, changed: out.removed > 0, count: visibleRecommendationCount(out.cur), disabled: out.cur.recommendationsDisabled };
 }
 

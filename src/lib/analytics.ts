@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import "server-only";
 import crypto from "node:crypto";
 import { headers } from "next/headers";
@@ -260,6 +261,7 @@ export async function recordServerSignal(type: "register_complete" | "email_veri
     const h = await headers();
     const ua = h.get("user-agent") || "";
     if (!ua || SERVER_BOT_RE.test(ua) || h.get("sec-gpc") === "1" || h.get("dnt") === "1") return;
+    if (!(await shouldRecordAnalytics())) return; // administrators
     const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
     const visitorHash = crypto.createHash("sha256").update(`${ip}|${ua}|${new Date().toISOString().slice(0, 10)}`).digest("hex");
     await db.engagementEvent.create({ data: { type, targetType: "REGISTER", targetId, visitorHash } });

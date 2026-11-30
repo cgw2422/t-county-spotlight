@@ -20,11 +20,27 @@ export function trackingAllowed() {
   }
 }
 
+/**
+ * False while public analytics must not record this browser: a signed-in administrator (the server marks the
+ * page `<html data-analytics="off">`; see src/lib/analytics-exclusion.ts) or any admin dashboard page. Checked
+ * when a signal is sent, so nothing queued on an administrator's page goes out later. Any future third-party
+ * analytics script must check this too. The server enforces the same rule on every analytics endpoint.
+ */
+export function analyticsActive() {
+  try {
+    if (document.documentElement.dataset.analytics === "off") return false;
+    if (/^\/admin(\/|$)/.test(location.pathname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Fire-and-forget engagement beacon (no cookies, no third parties). Skipped under GPC / Do Not Track. */
 let last = { body: "", at: 0 };
 
 export function sendTrack(p: TrackPayload) {
-  if (!trackingAllowed()) return;
+  if (!trackingAllowed() || !analyticsActive()) return;
   try {
     const body = JSON.stringify(p);
     // Drop an identical signal fired again within a second (double mounts, double taps).

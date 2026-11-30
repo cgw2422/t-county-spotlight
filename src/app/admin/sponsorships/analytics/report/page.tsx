@@ -1,3 +1,4 @@
+import { excludeAdminsEnabled } from "@/lib/analytics-exclusion";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -14,6 +15,7 @@ const long = (d: Date) => new Intl.DateTimeFormat("en-US", { month: "long", day:
  * results only: no prices, payments or internal notes.
  */
 export default async function SponsorReport({ searchParams }: { searchParams: Promise<SP> }) {
+  const staffExcluded = await excludeAdminsEnabled();
   await requireAdmin();
   const sp = await searchParams;
   const a = await db.sponsorshipAgreement.findUnique({ where: { id: spGet(sp, "agreement") }, include: { sponsor: true, resource: true, level: true } });
@@ -49,6 +51,7 @@ export default async function SponsorReport({ searchParams }: { searchParams: Pr
             <tbody>{data.daily.map((d) => <tr key={d.day} className="border-b border-slate-100"><td className="py-1">{d.day}</td><td className="py-1 text-right">{d.impressions}</td><td className="py-1 text-right">{d.clicks}</td></tr>)}</tbody></table>
         </section>
       )}
+      {staffExcluded && <p className="mt-8 text-xs text-slate-500" data-testid="report-exclusion">Counts reflect genuine visitor activity. Activity by T County Connect administrators is excluded.</p>}
       <p className="mt-10 text-sm text-slate-600">Thank you for supporting {a.resource.name} and helping keep T County Connect’s community resources free for every resident of Tuscarawas County.</p>
     </div>
   );

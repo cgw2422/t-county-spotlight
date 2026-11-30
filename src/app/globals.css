@@ -242,3 +242,76 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 .tcl-pin--featured { border-color: #d4a017; }
 .tcl-pin--selected { border-color: #c8102e; background: #fff4f4; transform: rotate(-45deg) scale(1.2); }
 .tcl-pin--stop { background: #c8102e; border-color: #fff; color: #fff; }
+
+/* ── Holiday decorations (Admin → Homepage → Seasonal themes → Holiday decorations) ──
+   Active only inside the public site wrapper carrying data-festive (src/app/(site)/layout.tsx); the admin
+   dashboard never gets it. data-festive-fx lists the decorations that are switched on. Decorations are
+   aria-hidden and pointer-events: none; animations are slow, transform/opacity only, and stop under
+   prefers-reduced-motion. Removing the attribute (theme off / past its end date) restores everything. */
+[data-festive="christmas"] {
+  --festive-red: #b3132b;      /* 6.5:1 on white */
+  --festive-green: #1e5631;    /* 8.6:1 on white */
+  --festive-gold: #d4a017;     /* decorative only */
+  --festive-gold-text: #7a5a00; /* 6.1:1 on white */
+}
+[data-festive="christmas"][data-festive-fx~="accentColors"] {
+  --season-accent: var(--festive-red);
+  --season-tint: #fbf3f2;
+  --season-border: #e9c1c4;
+  --season-hero-eyebrow: #f6d58e;
+  --season-hero-glow: rgba(200, 16, 46, 0.45);
+  --season-decor: var(--festive-gold);
+}
+/* A few brand-neutral accents: eyebrows and the Christmas Lights nav link in Christmas red, a red-gold-green
+   rule under the header. Explicit color utilities still win (:where keeps specificity low). */
+:where([data-festive-fx~="accentColors"]) .eyebrow { color: var(--festive-red); }
+:where([data-festive-fx~="accentColors"]) .festive-header { border-bottom-color: transparent; box-shadow: 0 1px 0 0 rgb(226 232 240 / 0.8); }
+:where([data-festive-fx~="accentColors"]) .festive-header::after {
+  content: ""; position: absolute; inset: auto 0 -1px 0; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, var(--festive-red), var(--festive-gold) 50%, var(--festive-green));
+  opacity: 0.85;
+}
+:where([data-festive-fx~="navLinks"]) nav[aria-label="Main"] a[href="/lights/"]:not([aria-current="page"]) { color: var(--festive-red); }
+:where([data-festive-fx~="footerDecor"]) .festive-footer-message { color: #f6d58e; }
+
+/* light strand */
+.festive-bulb-slot { position: relative; width: 30px; height: 16px; flex: none; }
+.festive-bulb-slot::before { /* wire */
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 12px;
+  border-bottom: 1.5px solid rgb(30 41 59 / 0.55); border-radius: 0 0 50% 50%;
+}
+.festive-bulb {
+  position: absolute; left: 50%; top: 4px; width: 7px; height: 10px; margin-left: -3.5px;
+  border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%; background: var(--bulb);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--bulb) 70%, transparent);
+}
+.festive-bulb::before { content: ""; position: absolute; left: 1.5px; top: -2.5px; width: 4px; height: 3px; border-radius: 1px; background: #4b5563; }
+.festive-twinkle .festive-bulb { animation: festive-glow 4.2s ease-in-out infinite; }
+@keyframes festive-glow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+
+/* snow: two tiled layers drifting down by exactly one tile height per loop (seamless) */
+.festive-snow > span {
+  position: absolute; left: 0; right: 0; top: -240px; height: calc(100% + 240px);
+  background-image:
+    radial-gradient(2.2px 2.2px at 22px 34px, rgb(255 255 255 / 0.9) 50%, transparent 52%),
+    radial-gradient(1.6px 1.6px at 96px 80px, rgb(255 255 255 / 0.75) 50%, transparent 52%),
+    radial-gradient(2.6px 2.6px at 160px 150px, rgb(255 255 255 / 0.8) 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 60px 200px, rgb(255 255 255 / 0.7) 50%, transparent 52%),
+    radial-gradient(2px 2px at 200px 110px, rgb(255 255 255 / 0.8) 50%, transparent 52%);
+  background-size: 240px 240px; will-change: transform;
+  animation: festive-snow-a 30s linear infinite;
+}
+.festive-snow > span + span { top: -320px; height: calc(100% + 320px); background-size: 320px 320px; opacity: 0.6; animation: festive-snow-b 48s linear infinite; }
+@keyframes festive-snow-a { to { transform: translate3d(0, 240px, 0); } }
+@keyframes festive-snow-b { to { transform: translate3d(0, 320px, 0); } }
+[data-festive-intensity="full"] .festive-snow > span { background-size: 200px 200px; }
+[data-festive-intensity="full"] .festive-snow > span:first-child { top: -200px; height: calc(100% + 200px); animation-name: festive-snow-full; }
+@keyframes festive-snow-full { to { transform: translate3d(0, 200px, 0); } }
+
+/* ornaments sway a few degrees, very slowly */
+.festive-sway { animation: festive-sway 7s ease-in-out infinite; transform-box: view-box; }
+@keyframes festive-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-twinkle .festive-bulb, .festive-snow > span, .festive-sway { animation: none !important; }
+}

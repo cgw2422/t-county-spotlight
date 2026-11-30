@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { sendTrack, trackingAllowed } from "@/components/public/track";
+import { analyticsActive, sendTrack, trackingAllowed } from "@/components/public/track";
 
 /** Device-local flags (dates only; never an identifier, never sent to the server). */
 const SEEN_KEY = "tct_seen";
@@ -26,7 +26,7 @@ function todayKey() {
  */
 export function UsageSignals({ signedIn = false }: { signedIn?: boolean }) {
   useEffect(() => {
-    if (!signedIn || !trackingAllowed()) return;
+    if (!signedIn || !trackingAllowed() || !analyticsActive()) return;
     try {
       const today = todayKey();
       if (localStorage.getItem(MEMBER_KEY) !== today) {
@@ -36,7 +36,8 @@ export function UsageSignals({ signedIn = false }: { signedIn?: boolean }) {
     } catch {}
   }, [signedIn]);
   useEffect(() => {
-    if (!trackingAllowed()) return;
+    // Administrators: no visit/returning signals, and the device's "seen" date isn't touched.
+    if (!trackingAllowed() || !analyticsActive()) return;
     const today = todayKey();
     try {
       const seen = localStorage.getItem(SEEN_KEY);

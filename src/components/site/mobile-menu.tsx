@@ -12,7 +12,7 @@ const noopSubscribe = () => () => {};
 // unrecognised lands in "More", so no admin-added link is ever dropped.
 // `order` sets the display order within a section (first path segment); others follow in menu order.
 const GROUPS: { title: string; order: string[] }[] = [
-  { title: "Happening now", order: ["events", "specials", "things-to-do", "food-trucks", "garage-sales"] },
+  { title: "Happening now", order: ["events", "specials", "things-to-do", "lights", "food-trucks", "garage-sales"] },
   { title: "Local", order: ["businesses", "jobs", "new", "communities", "explore", "add-your-business", "recommend-a-business"] },
   { title: "Community", order: ["articles", "gives", "churches", "community-pulse", "organizations", "announcements", "spotlights", "subscribe", "newsletter"] },
 ];

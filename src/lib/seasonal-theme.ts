@@ -9,6 +9,7 @@ import {
   activeSeason, DEFAULT_SEASONAL_CONFIG, isSeason, normalizeSeasonalConfig, SEASON_LABEL, seasonStyleVars,
   type Season, type SeasonalConfig, type SeasonHero, type SeasonSettings,
 } from "./seasons";
+import { activeFestive, isHoliday, type ActiveFestive, type Holiday } from "./festive";
 
 /**
  * Seasonal themes, stored as JSON in the Setting table under `seasonalThemes`:
@@ -20,7 +21,8 @@ import {
 export const SEASONAL_KEY = "seasonalThemes";
 /** Request header set by src/proxy.ts from `?seasonPreview=<season|auto>&token=…`. */
 export const SEASON_PREVIEW_HEADER = "x-tcc-season-preview";
-export type PreviewTarget = Season | "auto";
+/** A season, a holiday decoration theme (forced on with the draft settings) or "auto" (the whole draft as it would look today). */
+export type PreviewTarget = Season | Holiday | "auto";
 
 type Stored = {
   draft?: unknown; published?: unknown;
@@ -88,6 +90,8 @@ export async function restoreDefaultBrandTheme(userId: string) {
   const cur = await getSeasonalState();
   const base = normalizeSeasonalConfig(DEFAULT_SEASONAL_CONFIG);
   for (const k of Object.keys(base.seasons) as Season[]) base.seasons[k] = { ...base.seasons[k], hero: cur.draft.seasons[k].hero, picks: cur.draft.seasons[k].picks };
+  // Holiday decorations off too; their custom text and choices are kept for next time.
+  base.festive = { ...cur.draft.festive, enabled: false };
   await publishSeasonal(base, userId);
 }
 
@@ -117,7 +121,7 @@ export async function seasonPreviewUrl(target: PreviewTarget, path = "/") {
 async function verifiedPreview(raw: string | null, sessionToken: string | undefined): Promise<PreviewTarget | null> {
   if (!raw || raw.length > 120) return null;
   const [target, token] = raw.split(":");
-  if (!(isSeason(target) || target === "auto") || !token) return null;
+  if (!(isSeason(target) || isHoliday(target) || target === "auto") || !token) return null;
   if (!sessionToken) return null;
   const expect = Buffer.from(sign(sessionToken, target));
   const got = Buffer.from(token);
@@ -149,6 +153,7 @@ export const getRequestTheme = cache(async (now: Date = new Date()): Promise<Req
   try {
     const target = await verifiedPreview(h.get(SEASON_PREVIEW_HEADER), jar.get(SESSION_COOKIE)?.value);
     const state = await getSeasonalState();
+    if (target && isHoliday(target)) return null; // holiday preview: decorations only (see getRequestFestive)
     if (target) {
       const season = target === "auto" ? activeSeason(state.draft, now) : target;
       if (!season) return null; // previewing a draft with seasonal themes off = default look
@@ -170,3 +175,26 @@ export async function getSeasonalHero(): Promise<{ season: Season; eyebrow: stri
   if (!t) return null;
   return { season: t.season, eyebrow: t.settings.eyebrow, showAccents: t.showAccents, appearance: t.settings.hero.imageUrl ? t.settings.hero : null };
 }
+
+/**
+ * Holiday decorations for this request (null = none): the published festive settings by their schedule, or for
+ * a staff preview the draft (`?seasonPreview=christmas` forces them on; `auto` follows the draft's schedule).
+ * Turning the theme off, or reaching its end date, makes this null: every decoration disappears.
+ */
+export const getRequestFestive = cache(async (now: Date = new Date()): Promise<(ActiveFestive & { preview: boolean }) | null> => {
+  const [h, jar] = await Promise.all([headers(), cookies()]);
+  try {
+    const target = await verifiedPreview(h.get(SEASON_PREVIEW_HEADER), jar.get(SESSION_COOKIE)?.value);
+    const state = await getSeasonalState();
+    if (target && isHoliday(target)) {
+      const f = activeFestive({ ...state.draft.festive, theme: target }, now, true);
+      return f ? { ...f, preview: true } : null;
+    }
+    if (target === "auto") { const f = activeFestive(state.draft.festive, now); return f ? { ...f, preview: true } : null; }
+    if (target) return null; // previewing one season: no holiday layer
+    const f = activeFestive(state.published?.festive, now);
+    return f ? { ...f, preview: false } : null;
+  } catch {
+    return null;
+  }
+});

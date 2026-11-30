@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   if (origin && host) { try { if (new URL(origin).host !== host) return new NextResponse(null, { status: 403 }); } catch { return new NextResponse(null, { status: 403 }); } }
   const ua = req.headers.get("user-agent") || "";
   if (!ua || BOT_RE.test(ua)) return new NextResponse(null, { status: 204 });
+  if (!(await shouldRecordAnalytics(req))) return new NextResponse(null, { status: 204 }); // administrators / admin pages
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
   if (!rateLimit(`sp-track:${ip}`, 120, 60_000).ok) return new NextResponse(null, { status: 429 });
   let p: z.infer<typeof body>;

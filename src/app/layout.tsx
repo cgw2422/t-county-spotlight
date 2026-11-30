@@ -13,6 +13,7 @@ import { absoluteUrl } from "@/lib/utils";
 import { ServiceWorkerRegister } from "@/components/site/sw-register";
 import { getBrandAssetUrls } from "@/lib/brand-assets";
 import { getRequestTheme } from "@/lib/seasonal-theme";
+import { isExcludedFromAnalytics } from "@/lib/analytics-exclusion";
 
 export async function generateMetadata(): Promise<Metadata> {
   const [s, brand] = await Promise.all([getSettings(), getBrandAssetUrls()]);
@@ -49,9 +50,9 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Seasonal theme (Admin → Homepage → Seasonal themes): computed per request from the
   // published settings (or a staff draft preview). Null = normal brand look, no data-season.
-  const theme = await getRequestTheme();
+  const [theme, noAnalytics] = await Promise.all([getRequestTheme(), isExcludedFromAnalytics()]);
   return (
-    <html lang="en" data-season={theme?.season} style={theme?.style as React.CSSProperties | undefined}>
+    <html lang="en" data-season={theme?.season} data-analytics={noAnalytics ? "off" : undefined} style={theme?.style as React.CSSProperties | undefined}>
       <body className="min-h-dvh">
         {theme?.preview && (
           <div role="status" data-testid="season-preview-banner" className="relative z-[60] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-sunset-500 px-4 py-2 text-center text-sm font-semibold text-navy-900">

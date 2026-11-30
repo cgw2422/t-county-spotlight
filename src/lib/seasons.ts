@@ -9,38 +9,22 @@
  * swatches shown in the admin.
  */
 
+import { isValidMonthDay, nyMonthDay, type MonthDay } from "./month-day";
+import { normalizeFestive, type FestiveConfig } from "./festive";
+export { TIME_ZONE, monthName, formatMonthDay, nyMonthDay, isValidMonthDay, type MonthDay } from "./month-day";
+
 export const SEASONS = ["spring", "summer", "fall", "winter"] as const;
 export type Season = (typeof SEASONS)[number];
 export const SEASON_LABEL: Record<Season, string> = { spring: "Spring", summer: "Summer", fall: "Fall", winter: "Winter" };
 export const isSeason = (v: unknown): v is Season => typeof v === "string" && (SEASONS as readonly string[]).includes(v);
 
-export const TIME_ZONE = "America/New_York";
-
-export type MonthDay = { month: number; day: number };
 export const DEFAULT_SEASON_STARTS: Record<Season, MonthDay> = {
   spring: { month: 3, day: 1 },
   summer: { month: 6, day: 1 },
   fall: { month: 9, day: 1 },
   winter: { month: 12, day: 1 },
 };
-/** Days per month in a leap year (Feb 29 allowed as a start; in other years it behaves like Mar 1). */
-const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-export const monthName = (m: number) => MONTHS[m - 1] ?? "";
-export const formatMonthDay = (md: MonthDay) => `${monthName(md.month)} ${md.day}`;
-
-const ndFmt = new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, month: "numeric", day: "numeric" });
-/** Calendar month/day of `now` in America/New_York. */
-export function nyMonthDay(now: Date): MonthDay {
-  const parts = ndFmt.formatToParts(now);
-  return { month: Number(parts.find((p) => p.type === "month")?.value), day: Number(parts.find((p) => p.type === "day")?.value) };
-}
-
 const key = (md: MonthDay) => md.month * 100 + md.day;
-
-export function isValidMonthDay(md: MonthDay) {
-  return Number.isInteger(md.month) && Number.isInteger(md.day) && md.month >= 1 && md.month <= 12 && md.day >= 1 && md.day <= DAYS_IN_MONTH[md.month - 1];
-}
 
 /**
  * Start dates must be valid, distinct and keep the natural order
@@ -206,6 +190,8 @@ export type SeasonalConfig = {
   /** tiny decorative SVG accents (leaf, sun, snowflake, blossom) */
   showAccents: boolean;
   seasons: Record<Season, SeasonSettings>;
+  /** Holiday decorations (Christmas, …) layered on top; see ./festive.ts */
+  festive: FestiveConfig;
 };
 
 export const DEFAULT_EYEBROW: Record<Season, string> = {
@@ -231,6 +217,7 @@ export const DEFAULT_SEASONAL_CONFIG: SeasonalConfig = {
   starts: DEFAULT_SEASON_STARTS,
   showAccents: true,
   seasons: { spring: defaultSeasonSettings("spring"), summer: defaultSeasonSettings("summer"), fall: defaultSeasonSettings("fall"), winter: defaultSeasonSettings("winter") },
+  festive: normalizeFestive(null),
 };
 
 const clampPct = (v: unknown, def: number, max = 100) => {
@@ -278,6 +265,7 @@ export function normalizeSeasonalConfig(v: unknown): SeasonalConfig {
     starts: validateSeasonStarts(starts) ? DEFAULT_SEASON_STARTS : starts,
     showAccents: c.showAccents !== false,
     seasons,
+    festive: normalizeFestive(c.festive),
   };
 }
 

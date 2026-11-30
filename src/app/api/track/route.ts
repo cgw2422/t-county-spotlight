@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -84,6 +85,8 @@ export async function POST(req: Request) {
   }
   const ua = req.headers.get("user-agent") || "";
   if (!ua || BOT_RE.test(ua)) return new NextResponse(null, { status: 204 });
+  // Administrators (signed-in staff) and admin pages are never counted (see src/lib/analytics-exclusion.ts).
+  if (!(await shouldRecordAnalytics(req))) return new NextResponse(null, { status: 204 });
   // Respect Global Privacy Control / Do Not Track even if a client sends anyway.
   if (req.headers.get("sec-gpc") === "1" || req.headers.get("dnt") === "1") return new NextResponse(null, { status: 204 });
 

@@ -7,7 +7,9 @@ import { Store } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { getHeroAppearance } from "@/lib/hero-appearance";
-import { getSeasonalHero } from "@/lib/seasonal-theme";
+import { getRequestFestive, getSeasonalHero } from "@/lib/seasonal-theme";
+import { ChristmasPromo, getChristmasHighlights } from "@/components/festive/christmas-promo";
+import { FestiveDivider } from "@/components/festive/decorations";
 import { SeasonalSection } from "@/components/home/seasonal-section";
 import { getActivePlacements, getActiveSpecials, getArticlesForSection, getFeaturedBusinesses } from "@/lib/queries";
 import { getHomeAvailability, getUpcomingEventsForHome, sectionSubtitle, sectionTitle, type HomeAvailability } from "@/lib/home-feed";
@@ -70,10 +72,11 @@ async function renderSection(s: Section, ctx: HomeContext) {
       //   newsletter: always the newsletter card (Community Pulse elsewhere is unaffected).
       // Nothing displayable (e.g. beehiiv mode without beehiiv credentials on the server) → full-width headline, no empty column.
       const wantPulse = settings.heroAside !== "newsletter";
-      const [pulse, appearance, seasonal, nl] = await Promise.all([wantPulse ? getFeaturedPulse() : null, getHeroAppearance(), getSeasonalHero(), getNewsletterConfig()]);
+      const [pulse, appearance, seasonal, nl, festive] = await Promise.all([wantPulse ? getFeaturedPulse() : null, getHeroAppearance(), getSeasonalHero(), getNewsletterConfig(), getRequestFestive()]);
       const aside = pulse ? <PulseHeroCard pulse={pulse} /> : signupAvailable(nl) ? <NewsletterSignup source="homepage" variant="hero" /> : null;
       // Seasonal photo when the active season has one; otherwise the normal hero appearance (never blank).
-      return <Hero key={s.id} headline={s.title || settings.heroHeadline} sub={s.subtitle || settings.heroSubheadline} appearance={seasonal?.appearance ?? appearance} season={seasonal} aside={aside} availability={availability} />;
+      return <Hero key={s.id} headline={s.title || settings.heroHeadline} sub={s.subtitle || settings.heroSubheadline} appearance={seasonal?.appearance ?? appearance} season={seasonal} aside={aside} availability={availability}
+        festive={festive && (festive.on.snowfall || festive.on.heroDecor) ? { snow: festive.on.snowfall, decor: festive.on.heroDecor, large: festive.intensity === "full" } : null} />;
     }
     case "explore":
       return <ExploreGrid key={s.id} title={s.title} availability={availability} />;
@@ -265,15 +268,25 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const todayIds = today?.items.map((e) => e.id) ?? [];
   const upcoming = upcomingSec ? await getUpcomingEventsForHome({ limit: upcomingSec.limit, community, featuredIds: upcomingSec.featuredIds, excludeIds: todayIds }) : null;
   const shownEventIds = [...todayIds, ...(upcoming?.items.map((e) => e.id) ?? [])];
+  // Holiday decorations: the Christmas promotion goes right below the hero; its events are ones not already
+  // shown above (and the seasonal picks further down skip them too), so nothing appears twice.
+  const festive = await getRequestFestive();
+  const highlights = festive?.on.homePromo && festive.theme === "christmas" ? await getChristmasHighlights({ excludeEventIds: shownEventIds }) : null;
+  if (highlights) shownEventIds.push(...highlights.events.map((e) => e.id));
   const ctx: HomeContext = { settings, community, hasJoin, hasAccountSignup, availability, today, upcoming, shownEventIds };
   const rendered = await Promise.all(sections.map((s) => renderSection(s, ctx)));
   // Community prompt / switcher sits right below the hero (or at the top when there is no hero).
   const heroAt = sections.findIndex((s) => s.type === "hero");
   rendered.splice(heroAt + 1, 0, <CommunityBar key="community-bar" community={pref.community} active={pref.active} showPrompt={pref.showPrompt} className="pt-6" />);
+  if (festive && highlights) rendered.splice(heroAt + 1, 0, <ChristmasPromo key="christmas-promo" festive={festive} highlights={highlights} />);
+  // Zero-height garland dividers between the content sections (no extra scrolling).
+  const page = festive?.on.dividers
+    ? rendered.filter(Boolean).flatMap((el, i) => (i > heroAt + 2 ? [<FestiveDivider key={`divider-${i}`} />, el] : [el]))
+    : rendered;
   const socials = Object.values(settings.socials || {}).filter((v): v is string => typeof v === "string" && /^https?:\/\//.test(v));
   return (
     <>
-      {rendered}
+      {page}
       <JsonLd
         data={[
           {

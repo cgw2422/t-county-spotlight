@@ -17,10 +17,12 @@ import {
 import { cn } from "@/lib/utils";
 import { discardSeasonalDraftAction, restoreDefaultBrandThemeAction, saveSeasonalAction } from "./actions";
 import { FocusPicker } from "../focus-picker";
+import { FestiveCard } from "./festive-card";
+import { HOLIDAY_LABEL, isHoliday, type FestiveConfig, type Holiday } from "@/lib/festive";
 
 export type PickLabels = Record<Season, { collections: LookupItem[]; articles: LookupItem[]; events: LookupItem[] }>;
 type Status = { live: string; publishedAt: string | null; draftAt: string | null; draftSummary: string; hasUnpublishedChanges: boolean };
-type PreviewTarget = Season | "auto";
+type PreviewTarget = Season | Holiday | "auto";
 
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -104,6 +106,8 @@ export function SeasonsEditor({ initial, canEdit, status, previewUrls, pickLabel
               </label>
             </div>
           </Card>
+
+          <FestiveCard value={cfg.festive} onChange={(p: Partial<FestiveConfig>) => setCfg((c) => ({ ...c, festive: { ...c.festive, ...p } }))} />
 
           <Card title="Season start dates" description="Each season runs from its start date until the next season starts (America/New_York).">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -274,10 +278,10 @@ function PreviewPanel({ urls, target, onTarget, edited }: { urls: Record<Preview
     <Card title="Preview" description="The real homepage with the saved draft. Visitors don't see this until you publish."
       actions={<a href={urls[target]} target="_blank" rel="noreferrer" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" /> Open in new tab</a>}>
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Preview season">
-        {([...SEASONS, "auto"] as PreviewTarget[]).map((t) => (
+        {([...SEASONS, "christmas", "auto"] as PreviewTarget[]).map((t) => (
           <button key={t} type="button" onClick={() => onTarget(t)} aria-pressed={target === t}
             className={cn("min-h-9 rounded-full px-3 text-sm font-semibold ring-1", target === t ? "bg-navy-900 text-white ring-navy-900" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50")} data-testid={`preview-${t}`}>
-            {t === "auto" ? "Draft as of today" : SEASON_LABEL[t]}
+            {t === "auto" ? "Draft as of today" : isHoliday(t) ? `${HOLIDAY_LABEL[t]} decorations` : SEASON_LABEL[t]}
           </button>
         ))}
       </div>
@@ -286,7 +290,7 @@ function PreviewPanel({ urls, target, onTarget, edited }: { urls: Record<Preview
         <Frame label="Desktop · 1280px" icon={Monitor} width={1280} height={900} src={src} />
         <div className="flex flex-wrap items-start gap-4">
           <Frame label="Phone · 390px" icon={Smartphone} width={390} height={844} fixedScale={0.6} src={src} />
-          <p className="help max-w-56 flex-1">An orange banner at the top of the preview marks it as unpublished. Footer, logo and navigation stay the same in every season.</p>
+          <p className="help max-w-56 flex-1">An orange banner at the top of the preview marks it as unpublished. Season colors never change the footer, logo or navigation; holiday decorations add to them and disappear when turned off.</p>
         </div>
       </div>
     </Card>

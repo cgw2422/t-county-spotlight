@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import type { ActionState } from "@/components/ui/form-message";
 import { isAllowedHeroImageUrl } from "@/lib/hero-appearance";
+import { festiveStatus, holidayAvailable, isHoliday, safeHref } from "@/lib/festive";
 import { discardSeasonalDraft, getSeasonalState, publishSeasonal, restoreDefaultBrandTheme, saveSeasonalDraft } from "@/lib/seasonal-theme";
 import {
   isValidMonthDay, normalizeSeasonalConfig, SEASON_LABEL, SEASON_OVERLAY_MAX, SEASONS, validateAccent, validateSeasonStarts,
@@ -41,12 +42,23 @@ function validate(raw: unknown): string | null {
     if (h.overlay != null && (!Number.isFinite(o) || o < 0 || o > SEASON_OVERLAY_MAX)) return `${SEASON_LABEL[s]} overlay must be between 0% and ${SEASON_OVERLAY_MAX}%.`;
     if (typeof h.imageAlt === "string" && h.imageAlt.length > 300) return `${SEASON_LABEL[s]} alt text must be 300 characters or fewer.`;
   }
+  const f = rec(c.festive);
+  if (Object.keys(f).length) {
+    const p = rec(f.promo);
+    if (f.theme != null && !(isHoliday(f.theme) && holidayAvailable(f.theme))) return "Choose a holiday theme that's ready (Christmas).";
+    for (const k of ["start", "end"] as const) if (!isValidMonthDay({ month: Number(rec(f[k]).month), day: Number(rec(f[k]).day) })) return `Holiday decorations: the ${k} date is not a valid date.`;
+    if (!safeHref(p.ctaHref)) return "Homepage promotion: the button link must be a site path like /lights/ or a full https:// link.";
+    if (p.secondaryHref && !safeHref(p.secondaryHref)) return "Homepage promotion: the second link must be a site path or a full https:// link.";
+    for (const [k, max] of [["eyebrow", 60], ["title", 90], ["text", 240], ["ctaLabel", 40], ["secondaryLabel", 40]] as const) if (typeof p[k] === "string" && (p[k] as string).length > max) return `Homepage promotion: ${k === "ctaLabel" ? "button text" : k} is too long (${max} characters at most).`;
+    if (typeof f.footerMessage === "string" && f.footerMessage.length > 80) return "The footer message must be 80 characters or fewer.";
+  }
   return null;
 }
 
 function summary(c: ReturnType<typeof normalizeSeasonalConfig>) {
   return {
     enabled: c.enabled, mode: c.mode, manualSeason: c.manualSeason, starts: c.starts, showAccents: c.showAccents,
+    festive: { enabled: c.festive.enabled, theme: c.festive.theme, mode: c.festive.mode, start: c.festive.start, end: c.festive.end, intensity: c.festive.intensity, elements: c.festive.elements },
     seasons: Object.fromEntries(SEASONS.map((s) => [s, { accent: c.seasons[s].accent, eyebrow: c.seasons[s].eyebrow, imageUrl: c.seasons[s].hero.imageUrl, mobileImageUrl: c.seasons[s].hero.mobileImageUrl, overlay: c.seasons[s].hero.overlay, picks: c.seasons[s].picks }])),
   };
 }
@@ -67,7 +79,8 @@ export async function saveSeasonalAction(_: ActionState, fd: FormData): Promise<
     await publishSeasonal(config, user.id);
     await audit(user.id, "appearance.seasonal.publish", "Setting", "seasonalThemes", summary(config));
     revalidate(true);
-    return { ok: true, message: config.enabled ? "Published — seasonal themes are live." : "Published — seasonal themes are off; the site shows the normal brand look." };
+    const parts = [config.enabled ? "seasonal colors are live" : "seasonal colors are off", festiveStatus(config.festive).toLowerCase()];
+    return { ok: true, message: `Published: ${parts.join("; ")}.` };
   }
   await saveSeasonalDraft(config, user.id);
   await audit(user.id, "appearance.seasonal.save_draft", "Setting", "seasonalThemes", summary(config));
@@ -89,5 +102,5 @@ export async function restoreDefaultBrandThemeAction(): Promise<ActionState> {
   await restoreDefaultBrandTheme(user.id);
   await audit(user.id, "appearance.seasonal.restore_default", "Setting", "seasonalThemes", { wasEnabled: !!before.published?.enabled });
   revalidate(true);
-  return { ok: true, message: "Default brand theme restored and published. Seasonal themes are off." };
+  return { ok: true, message: "Default brand theme restored and published. Seasonal colors and holiday decorations are off." };
 }

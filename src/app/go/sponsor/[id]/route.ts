@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
@@ -19,7 +20,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!a || !url || !/^https?:$/.test(url.protocol)) return NextResponse.redirect(absoluteUrl(a?.resource.path || "/"), 302);
   const ua = req.headers.get("user-agent") || "";
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (ua && !BOT_RE.test(ua) && rateLimit(`sp-click:${ip}:${id}`, 5, 10 * 60_000).ok) {
+  // Administrators still go to the sponsor's site; their click just isn't counted.
+  if (ua && !BOT_RE.test(ua) && (await shouldRecordAnalytics(req)) && rateLimit(`sp-click:${ip}:${id}`, 5, 10 * 60_000).ok) {
     await recordSponsorEvents(a.resource.key, "click", [id]).catch(() => {});
   }
   return NextResponse.redirect(url.toString(), { status: 302, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });

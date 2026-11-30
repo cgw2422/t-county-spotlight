@@ -1,3 +1,4 @@
+import { shouldRecordAnalytics } from "@/lib/analytics-exclusion";
 import "server-only";
 import crypto from "node:crypto";
 import { z } from "zod";
@@ -235,7 +236,7 @@ export async function handlePublicSignup(req: SignupRequest): Promise<SignupStat
     return { error: MSG.retry, email: typed };
   }
   // Aggregate only: which placement produced a new signup. No email, no visitor id.
-  if (r.created) await db.engagementEvent.create({ data: { type: "newsletter_signup", targetType: "NEWSLETTER", targetId: placement } }).catch(() => {});
+  if (r.created && (await shouldRecordAnalytics())) await db.engagementEvent.create({ data: { type: "newsletter_signup", targetType: "NEWSLETTER", targetId: placement } }).catch(() => {});
   return { ok: true, outcome: r.outcome, message: messageForOutcome(r.outcome) };
 }
 
@@ -265,7 +266,7 @@ export async function subscribeAfterRegistration(rawEmail: unknown, ip: string, 
       if (r.kind === "config") await patchConnectionState({ signupProblem: { at: new Date().toISOString(), httpStatus: r.httpStatus } }).catch(() => {});
       return "failed";
     }
-    if (r.created) await db.engagementEvent.create({ data: { type: "newsletter_signup", targetType: "NEWSLETTER", targetId: placement } }).catch(() => {});
+    if (r.created && (await shouldRecordAnalytics())) await db.engagementEvent.create({ data: { type: "newsletter_signup", targetType: "NEWSLETTER", targetId: placement } }).catch(() => {});
     return r.outcome;
   } catch (e) {
     console.warn("[beehiiv] newsletter opt-in at registration failed (unexpected)", (e as Error)?.name ?? "error");

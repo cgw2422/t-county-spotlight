@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { trackingAllowed } from "@/components/public/track";
+import { analyticsActive, trackingAllowed } from "@/components/public/track";
 
 function beacon(body: unknown) {
+  if (!analyticsActive()) return; // administrators and admin pages are never counted
   try {
     const data = JSON.stringify(body);
     if (navigator.sendBeacon) navigator.sendBeacon("/api/sponsorships/track/", new Blob([data], { type: "application/json" }));
@@ -31,7 +32,8 @@ export function SponsorImpressions({ resource, ids, children, className }: { res
     const io = new IntersectionObserver(([e]) => {
       if (sent) return;
       if (e.isIntersecting && e.intersectionRatio >= 0.5) {
-        timer ??= setTimeout(() => { sent = true; beacon({ kind: "impression", resource, ids }); io.disconnect(); }, 1000);
+        // Only an impression that started on a counted page is sent (beacon() checks again when it fires).
+        if (analyticsActive()) timer ??= setTimeout(() => { sent = true; beacon({ kind: "impression", resource, ids }); io.disconnect(); }, 1000);
       } else if (timer) { clearTimeout(timer); timer = null; }
     }, { threshold: [0, 0.5, 1] });
     io.observe(el);

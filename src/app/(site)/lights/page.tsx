@@ -10,6 +10,7 @@ import { getLightsSettings, publicDisplays } from "@/lib/lights/server";
 import { ResourcePageView, ResourceSponsors, SponsorBand } from "@/components/sponsorships/sponsor-blocks";
 import { ResourceNewsletter } from "@/components/newsletter/resource-newsletter";
 import { lightHref, SAFETY_REMINDER } from "@/lib/lights/shared";
+import { ChristmasLightStrand } from "@/components/festive/decorations";
 
 export const dynamic = "force-dynamic";
 
@@ -21,17 +22,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: "/lights/",
     image: absoluteUrl("/lights/share-image.png"),
   });
-}
-
-function Bulbs() {
-  const colors = ["#ef4444", "#22c55e", "#facc15", "#3b82f6", "#f97316"];
-  return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between px-2" aria-hidden>
-      {Array.from({ length: 24 }, (_, i) => (
-        <span key={i} className="mt-1 h-3 w-2 rounded-b-full motion-safe:animate-pulse" style={{ background: colors[i % colors.length], boxShadow: `0 0 10px ${colors[i % colors.length]}`, animationDelay: `${(i % 5) * 0.3}s` }} />
-      ))}
-    </div>
-  );
 }
 
 export default async function LightsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -51,7 +41,7 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
         itemListElement: displays.slice(0, 100).map((d, i) => ({ "@type": "ListItem", position: i + 1, url: absoluteUrl(lightHref(d)), name: d.name })),
       }} />
       <section className="relative overflow-hidden bg-gradient-to-b from-[#0b1f3a] via-[#122b52] to-[#7a0f1d] text-white">
-        <Bulbs />
+        <ChristmasLightStrand count={40} testid="lights-strand" />
         <div className="container-page relative py-12 sm:py-16">
           <p className="eyebrow text-amber-300">{settings.season} season · Tuscarawas County</p>
           <h1 className="mt-2 font-display text-4xl font-bold text-balance sm:text-6xl">{settings.title}</h1>
