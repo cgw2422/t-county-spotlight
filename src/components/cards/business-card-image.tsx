@@ -42,29 +42,40 @@ export function BusinessImagePlaceholder({ name, category, className }: { name: 
   );
 }
 
+/** Wider than this (width ÷ height) and cropping to the card's 16:9 box would cut off a lot of the sides. */
+const WIDE_COVER = 2.1;
+
 /**
- * Business card image area. The cover is shown whole (never cropped) over a blurred copy of itself; a logo is
- * shown whole on white; missing or broken images fall back to the branded placeholder.
+ * Business card image area. Covers fill the frame (object-cover, owner focal point) like always; only very wide
+ * covers (e.g. the recommended 1920 × 600 banner, often with text to the edges) are shown whole over a blurred
+ * copy of themselves so nothing is cut off. Logos/graphics are shown whole on white; missing or broken images
+ * fall back to the branded placeholder.
  */
-export function BusinessCardImage({ name, category, coverUrl, logoUrl, sizes }: {
-  name: string; category?: string | null; coverUrl?: string | null; logoUrl?: string | null; sizes: string;
+export function BusinessCardImage({ name, category, coverUrl, logoUrl, objectPosition, sizes }: {
+  name: string; category?: string | null; coverUrl?: string | null; logoUrl?: string | null; objectPosition?: string; sizes: string;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
+  // Shape of the loaded cover (unknown until it loads; the image fades in once its fit is known, so it never jumps).
+  const [shape, setShape] = useState<{ src: string; wide: boolean } | null>(null);
   const photo = coverUrl && coverUrl !== logoUrl && failed !== coverUrl ? coverUrl : null;
   const logo = !photo && logoUrl && failed !== logoUrl ? logoUrl : null;
   const src = photo ?? logo;
   if (!src) return <BusinessImagePlaceholder name={name} category={category} />;
   const unoptimized = src.endsWith(".svg") || src.startsWith("data:");
-  // Covers are uploaded wide (recommended 1920 × 600, 3.2:1) and often carry text, so the card shows the whole
-  // cover (object-contain) over a blurred, dimmed copy of itself (same URL, one download) rather than cropping it.
-  return photo ? (
-    <>
-      <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} aria-hidden="true"
-        className="scale-110 object-cover opacity-80 blur-xl brightness-75" />
-      <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} onError={() => setFailed(src)}
-        className="object-contain transition duration-500 group-hover:scale-[1.03]" data-testid="business-card-cover" />
-    </>
-  ) : (
+  if (photo) {
+    const known = shape?.src === src;
+    const wide = known && shape.wide;
+    return (
+      <>
+        {wide && <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} aria-hidden="true" className="scale-110 object-cover opacity-80 blur-xl brightness-75" />}
+        <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} onError={() => setFailed(src)}
+          onLoad={(e) => { const i = e.currentTarget; if (i.naturalHeight) setShape({ src, wide: i.naturalWidth / i.naturalHeight > WIDE_COVER }); }}
+          className={cn("transition duration-500", wide ? "object-contain group-hover:scale-[1.03]" : "object-cover group-hover:scale-105", known ? "opacity-100" : "opacity-0")}
+          style={!wide && objectPosition ? { objectPosition } : undefined} data-testid="business-card-cover" data-fit={known ? (wide ? "whole" : "fill") : "loading"} />
+      </>
+    );
+  }
+  return (
     <div className="absolute inset-0 bg-white p-4">
       <div className="relative h-full w-full">
         <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} onError={() => setFailed(src)} className="object-contain" />

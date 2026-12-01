@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MapPin, ThumbsUp } from "lucide-react";
+import { coverPosition } from "@/lib/cover";
 import { BusinessCardImage } from "./business-card-image";
 import { businessHref } from "@/lib/links";
 import { stripHtml, truncate } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function BusinessCard({ b, sponsored, sponsoredLabel = "Sponsored" }: { b
           category={b.categories?.[0]?.name}
           coverUrl={b.coverUrl}
           logoUrl={b.logoUrl}
+          objectPosition={b.coverUrl ? coverPosition(b.coverFocusX, b.coverFocusY) : undefined}
           sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw"
         />
         {sponsored && !spotlight && <div className="absolute left-3 top-3 flex gap-1.5"><span className="badge-sponsored">{sponsoredLabel}</span></div>}
