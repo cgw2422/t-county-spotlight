@@ -213,16 +213,12 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
   const favIds = useMemo(() => new Set([...local.filter((e) => e.type === "LIGHT_DISPLAY").map((e) => e.targetId), ...[...memberKeys].filter((k) => k.startsWith("LIGHT_DISPLAY:")).map((k) => k.slice(14))]), [local, memberKeys]);
 
   useEffect(() => { sendTrack({ type: "view_lights" }); }, []);
-  // The floating Map/List button appears once the displays are on screen (it never covers the page header).
-  const resultsRef = useRef<HTMLDivElement>(null);
-  const [atResults, setAtResults] = useState(false);
-  useEffect(() => {
-    const el = resultsRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setAtResults(e.isIntersecting), { rootMargin: "0px 0px -35% 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [displays.length]);
+  const mapBoxRef = useRef<HTMLDivElement>(null);
+  const isDesktop = useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia("(min-width: 1024px)"); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia("(min-width: 1024px)").matches,
+    () => false,
+  );
   useEffect(() => { if (sharedIds.length) setTourOpen(true); }, [sharedIds.length]); // eslint-disable-line react-hooks/set-state-in-effect
 
   const atMoment = when === "at" ? momentFromLocal(atLocal) : null;
@@ -291,7 +287,7 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
       )}
       {filtered.map((d, i) => (
         <div key={d.id} className="space-y-4">
-          <DisplayCard d={d} at={now} selected={selected === d.id} inTour={stops.includes(d.id)} onTour={() => toggleTour(d.id)} onSelect={() => setSelected(d.id)} onShowMap={() => { setSelected(d.id); setView("map"); }} />
+          <DisplayCard d={d} at={now} selected={selected === d.id} inTour={stops.includes(d.id)} onTour={() => toggleTour(d.id)} onSelect={() => setSelected(d.id)} onShowMap={() => { setSelected(d.id); showFullMap(); }} />
           {i === 5 && newsletter && <div data-testid="lights-newsletter">{newsletter}</div>}
         </div>
       ))}
@@ -311,6 +307,16 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
   }
 
   const few = filtered.length <= 2;
+  // Full map on phones: scroll it to just below the sticky search/filter bar so its top (zoom buttons) shows.
+  const showFullMap = () => {
+    setView("map");
+    requestAnimationFrame(() => {
+      const box = mapBoxRef.current, bar = document.querySelector('[data-testid="lights-controls"]');
+      if (!box) return;
+      const top = box.getBoundingClientRect().top + window.scrollY - (bar ? bar.getBoundingClientRect().height + 64 + 8 : 160);
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    });
+  };
   return (
     <div className={cn("pb-20", tourStops.length || tourOpen ? "lg:pb-28" : "lg:pb-4")}>
       {/* Community favorites */}
@@ -371,18 +377,33 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
           </label>
           {active > 0 && <button type="button" onClick={clear} className="min-h-11 text-sm font-semibold text-brand-700 underline">Clear filters</button>}
         </div>
-        <p className="mt-2 text-xs text-slate-500" aria-live="polite" data-testid="lights-count">{filtered.length} of {displays.length} display{displays.length === 1 ? "" : "s"}{when && !confirmedOnly ? " · includes displays whose hours aren’t confirmed" : ""}</p>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-500" aria-live="polite" data-testid="lights-count">{filtered.length} of {displays.length} display{displays.length === 1 ? "" : "s"}{when && !confirmedOnly ? " · includes displays whose hours aren’t confirmed" : ""}</p>
+          <div className="flex shrink-0 rounded-full bg-slate-100 p-0.5 text-sm font-semibold lg:hidden" role="group" aria-label="Show as" data-testid="view-switch">
+            <button type="button" onClick={() => setView("list")} aria-pressed={view === "list"} className={cn("inline-flex min-h-9 items-center gap-1 rounded-full px-3", view === "list" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600")}><List className="h-4 w-4" /> List</button>
+            <button type="button" onClick={showFullMap} aria-pressed={view === "map"} className={cn("inline-flex min-h-9 items-center gap-1 rounded-full px-3", view === "map" ? "bg-white text-navy-900 shadow-sm" : "text-slate-600")} data-testid="view-switch-map"><MapIcon className="h-4 w-4" /> Map</button>
+          </div>
+        </div>
       </div>
 
 
       {/* List + map: side by side on large screens, switchable on phones */}
-      <div ref={resultsRef} className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
-        <div className={cn(view === "map" && "hidden lg:block")}>{listColumn}</div>
-        <div className={cn("lg:block", view === "list" && "hidden")}>
-          <div className="lg:sticky lg:top-40">
-            <LightsMap points={points} selectedId={selected} tourIds={stops} onSelect={select} fitKey={fitKey} className={cn("h-[calc(100svh-13rem)] min-h-[360px]", few ? "lg:h-[420px]" : "lg:h-[min(calc(100vh-12rem),680px)]")} />
+      {/* Phones: a small map preview sits above the list (tap it, or "Map", for the full map). */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+        <div className={cn("order-2 lg:order-none", view === "map" && "hidden lg:block")}>{listColumn}</div>
+        <div ref={mapBoxRef} className="order-1 lg:order-none">
+          <div className="relative lg:sticky lg:top-40">
+            {/* The height changes on this wrapper: the map element's own classes must stay fixed (Leaflet adds its own). */}
+            <div className={cn("overflow-hidden rounded-2xl", view === "list" ? "h-56 sm:h-72" : "h-[calc(100svh-13rem)] min-h-[360px]", few ? "lg:h-[420px]" : "lg:h-[min(calc(100vh-12rem),680px)]")} data-testid="map-box">
+              <LightsMap points={points} selectedId={selected} tourIds={stops} onSelect={select} fitKey={fitKey} preview={view === "list" && !isDesktop} className="h-full" />
+            </div>
+            {view === "list" && (
+              <button type="button" onClick={showFullMap} className="absolute inset-0 z-[500] flex items-end justify-end rounded-2xl p-3 lg:hidden" aria-label="Open the full map" data-testid="map-preview-open">
+                <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-navy-900 px-4 text-sm font-semibold text-white shadow-lg"><MapIcon className="h-4 w-4" /> Open full map</span>
+              </button>
+            )}
             {selectedDisplay && (
-              <div className="card mt-3 flex items-center gap-3 p-3" data-testid="map-selected">
+              <div className={cn("card mt-3 flex items-center gap-3 p-3", view === "list" && "hidden lg:flex")} data-testid="map-selected">
                 <span className="text-2xl" aria-hidden>{CATEGORY_EMOJI[selectedDisplay.category]}</span>
                 <span className="min-w-0 flex-1"><Link href={lightHref(selectedDisplay)} className="block truncate font-semibold text-navy-900 hover:underline">{selectedDisplay.name}</Link><span className="block truncate text-xs text-slate-500">{selectedDisplay.address}</span></span>
                 <button type="button" onClick={() => toggleTour(selectedDisplay.id)} className={cn("inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold", stops.includes(selectedDisplay.id) ? "bg-red-600 text-white" : "bg-navy-900 text-white")}>
@@ -462,8 +483,8 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
           )}
           <div className="flex items-center gap-2">
             {/* Phones: the list comes first; one tap switches to the map and back. */}
-            <button type="button" onClick={() => setView(view === "list" ? "map" : "list")} data-testid={view === "list" ? "view-map" : "view-list"}
-              className={cn("pointer-events-auto mx-auto flex min-h-12 items-center gap-2 rounded-full bg-navy-900 px-5 font-display text-sm font-bold text-white shadow-xl ring-4 ring-white transition-opacity lg:hidden", !atResults && view === "list" && "pointer-events-none invisible opacity-0")}>
+            <button type="button" onClick={() => (view === "list" ? showFullMap() : setView("list"))} data-testid={view === "list" ? "view-map" : "view-list"}
+              className={cn("pointer-events-auto mx-auto flex min-h-12 items-center gap-2 rounded-full bg-navy-900 px-5 font-display text-sm font-bold text-white shadow-xl ring-4 ring-white transition-opacity lg:hidden", view === "list" && "pointer-events-none invisible opacity-0")}>
               {view === "list" ? <><MapIcon className="h-5 w-5" /> Map</> : <><List className="h-5 w-5" /> List</>}
             </button>
             {(tourStops.length > 0 || tourOpen) && (

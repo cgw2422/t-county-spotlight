@@ -28,8 +28,10 @@ function pinIcon(L: typeof Leaflet, p: MapPoint, opts: { selected: boolean; stop
 }
 
 /** Displays map: pins (numbered when in the tour), the tour route line, tap a pin to select. */
-export function LightsMap({ points, selectedId, tourIds = [], onSelect, className = "h-[60vh]", fitKey }: {
+export function LightsMap({ points, selectedId, tourIds = [], onSelect, className = "h-[60vh]", fitKey, preview = false }: {
   points: MapPoint[]; selectedId?: string | null; tourIds?: string[]; onSelect?: (id: string) => void; className?: string; fitKey?: string;
+  /** Small preview on phones: dragging and zooming are off so the page scrolls normally over it. */
+  preview?: boolean;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -55,6 +57,16 @@ export function LightsMap({ points, selectedId, tourIds = [], onSelect, classNam
     const pins = markers.current;
     return () => { cancelled = true; map.current?.remove(); map.current = null; pins.clear(); };
   }, []);
+
+  useEffect(() => {
+    let off = false;
+    (ready.current ?? Promise.resolve()).then(() => {
+      const m = map.current;
+      if (off || !m) return;
+      for (const h of [m.dragging, m.touchZoom, m.doubleClickZoom, m.boxZoom, m.keyboard]) { if (preview) h.disable(); else h.enable(); }
+    });
+    return () => { off = true; };
+  }, [preview]);
 
   // Pins and the tour line.
   useEffect(() => {
