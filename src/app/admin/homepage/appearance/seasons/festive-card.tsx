@@ -113,7 +113,7 @@ export function FestiveCard({ value: f, onChange }: { value: FestiveConfig; onCh
               <label className="block"><span className="text-sm font-medium text-slate-700">Second link text (optional)</span><input className={text} maxLength={40} value={f.promo.secondaryLabel} onChange={(e) => setPromo({ secondaryLabel: e.target.value })} /></label>
               <label className="block"><span className="text-sm font-medium text-slate-700">Second link</span><input className={text} value={f.promo.secondaryHref} onChange={(e) => setPromo({ secondaryHref: e.target.value })} placeholder="/lights/submit/" aria-invalid={!!secErr} />{secErr && <span className="text-xs text-red-700">{secErr}</span>}</label>
             </div>
-            <p className="help">Upcoming Christmas events and articles appear beside it automatically, from existing events and articles with Christmas or holiday words in their titles.</p>
+            <p className="help">A centered banner near the top of the homepage promoting the Christmas Lights map and display submissions.</p>
           </fieldset>
 
           <label className="block"><span className="label">Footer message</span>

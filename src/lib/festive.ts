@@ -84,7 +84,7 @@ export const ELEMENT_HELP: Record<Element, string> = {
   heroDecor: "Garland and hanging ornaments in the homepage hero.",
   footerDecor: "Garland and snow along the top of the footer.",
   footerMessage: "The footer message below.",
-  homePromo: "A Christmas Lights card with upcoming Christmas events and articles near the top of the homepage.",
+  homePromo: "A Christmas Lights banner near the top of the homepage (explore the map, submit a display).",
   navLinks: "Christmas Lights link in the main navigation and footer.",
 };
 /** Elements that are left out at the Subtle level even when switched on. */
