@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireBusinessAccess, requireBusinessOwner } from "@/lib/auth";
+import { canManageOwnership, requireBusinessAccess, requireBusinessOwner } from "@/lib/auth";
+import { setAdvertisingInterest } from "@/lib/advertising-interest";
 import { isListingUpgradeable } from "@/lib/membership-eligibility";
 import { descriptionLength, getBusinessEntitlements } from "@/lib/entitlements";
 import { addPhotosWithinLimit, createEventWithinLimit, photoLimitMessage } from "@/lib/listing-limits";
@@ -564,4 +565,17 @@ export async function setSetupChecklistHidden(businessId: string, formData: Form
   }
   revalidatePath(`/dashboard/${business.id}/`);
   redirect(`/dashboard/${business.id}/${hidden ? "" : "#setup-checklist"}`);
+}
+
+/**
+ * Advertising & sponsorship interest for this business (owners and staff; managers see it read-only). A contact
+ * preference only: it never changes the membership, the listing's visibility or its features.
+ */
+export async function setAdvertisingInterestAction(businessId: string, formData: FormData) {
+  const { user, business, role } = await requireBusinessAccess(businessId);
+  if (!canManageOwnership(role)) redirect(`/dashboard/${business.id}/?notice=owner-only`);
+  const on = formData.get("advertisingInterest") === "on";
+  await setAdvertisingInterest(business.id, on, { userId: user.id, source: role === "STAFF" ? "admin" : "dashboard" });
+  revalidatePath(`/dashboard/${business.id}/`);
+  redirect(`/dashboard/${business.id}/?notice=${on ? "advertising-on" : "advertising-off"}#advertising`);
 }

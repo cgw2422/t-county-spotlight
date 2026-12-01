@@ -7,6 +7,11 @@ import type { Prisma } from "@/generated/prisma/client";
  */
 export type ApplicationClaim = { businessId: string; name: string };
 
+/** The applicant opted in to advertising & sponsorship information (stored on the application until approval). */
+export function applicationWantsAdvertising(app: { data: Prisma.JsonValue | null }) {
+  return !!app.data && typeof app.data === "object" && !Array.isArray(app.data) && (app.data as Record<string, unknown>).advertisingInterest === true;
+}
+
 export function applicationClaim(app: { data: Prisma.JsonValue | null; businessId?: string | null; status?: string }): ApplicationClaim | null {
   const data = app.data;
   const claim = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>).claim : null;

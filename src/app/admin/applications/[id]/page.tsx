@@ -9,7 +9,7 @@ import { ActionForm, Submit } from "@/components/admin/action-form";
 import { ActionButton } from "@/components/admin/action-button";
 import { Checkbox, SelectField, TextArea } from "@/components/admin/form-field";
 import { StatusBadge } from "@/components/admin/status-badge";
-import { applicationClaim } from "@/lib/applications";
+import { applicationClaim, applicationWantsAdvertising } from "@/lib/applications";
 import { approveApplication, rejectApplication } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +52,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     ? (applicantBlocked ? `The applicant's account is ${existingUser.status === "DELETED" ? "deleted" : "blocked"}.` : `${app.userId ? "The applicant's own" : "Existing"} ${existingUser.role.toLowerCase().replace("_", " ")} account will be linked. Their password isn't changed.`)
     : "A Business Owner account will be created without a password, and they're emailed an invitation to set one.";
   const guess = categories.find((c) => app.category && c.name.toLowerCase().includes(app.category.toLowerCase().split(/[ &,]/)[0]));
-  const extra = app.data && typeof app.data === "object" ? Object.entries(app.data as Record<string, unknown>).filter(([, v]) => v !== null && v !== "" && typeof v !== "object") : [];
+  const extra = app.data && typeof app.data === "object" ? Object.entries(app.data as Record<string, unknown>).filter(([k, v]) => k !== "advertisingInterest" && v !== null && v !== "" && typeof v !== "object") : [];
 
   return (
     <>
@@ -79,6 +79,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               <Row label="Address">{[app.address, app.city].filter(Boolean).join(", ")}</Row>
               <Row label="Category">{app.category}</Row>
               <Row label="Wants spotlight">{app.wantsSpotlight ? "Yes — interested in an editorial spotlight" : "No"}</Row>
+              <Row label="Advertising & sponsorship info"><span data-testid="app-advertising-interest">{applicationWantsAdvertising(app) ? "Yes, opted in (saved to the business when approved)" : "No"}</span></Row>
               <Row label="Message">{app.message && <p className="whitespace-pre-wrap">{app.message}</p>}</Row>
               {extra.map(([k, v]) => <Row key={k} label={k}>{String(v)}</Row>)}
               <Row label="Account">{app.user ? <><Link className="text-brand-700 hover:underline" href={`/admin/users/${app.user.id}/`}>{app.user.name || app.user.email}</Link> (linked account{app.user.status !== "ACTIVE" ? `, ${app.user.status === "SUSPENDED" ? "blocked" : "deleted"}` : ""})</> : "Not linked to an account (older application)"}</Row>

@@ -34,6 +34,7 @@ const schema = z.object({
   wantsSpotlight: z.boolean(),
   wantsJobPosting: z.boolean(),
   newsletter: z.boolean(),
+  advertisingInterest: z.boolean(),
   claimSlug: z.string().max(120).optional(),
 });
 
@@ -73,7 +74,7 @@ export async function submitApplication(_prev: ApplicationFormState, fd: FormDat
     businessName: get("businessName") ?? "", contactName: user ? get("contactName") : [firstName, lastName].filter(Boolean).join(" ") || undefined,
     email: (get("email") ?? "").trim(), phone: get("phone"), website: get("website"), address: get("address"), city: get("city"), category: get("category"),
     message: get("message"), wantsSpotlight: fd.get("wantsSpotlight") === "on", wantsJobPosting: fd.get("wantsJobPosting") === "on",
-    newsletter: fd.get("newsletter") === "on", claimSlug: get("claimSlug"),
+    newsletter: fd.get("newsletter") === "on", advertisingInterest: fd.get("advertisingInterest") === "on", claimSlug: get("claimSlug"),
   });
   const names = user ? null : newAccountSchema.safeParse({ firstName: firstName ?? "", lastName: lastName ?? "" });
   if (!parsed.success || (names && !names.success)) {
@@ -128,7 +129,7 @@ export async function submitApplication(_prev: ApplicationFormState, fd: FormDat
     data: {
       businessName, contactName: d.contactName, email, phone: d.phone, website,
       address: d.address, city: d.city, category: d.category, message: d.message, wantsSpotlight: d.wantsSpotlight,
-      data: { wantsJobPosting: d.wantsJobPosting, claim: claim ? { businessId: claim.id, name: claim.name } : null, source: "public_form", accountCreated, newsletterOptIn: d.newsletter },
+      data: { wantsJobPosting: d.wantsJobPosting, claim: claim ? { businessId: claim.id, name: claim.name } : null, source: "public_form", accountCreated, newsletterOptIn: d.newsletter, advertisingInterest: d.advertisingInterest },
       userId, businessId: claim?.id,
     },
   });

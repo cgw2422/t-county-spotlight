@@ -33,7 +33,7 @@ export function claimedListingMessage(contactEmail?: string | null) {
 export const DRAFT_TTL_MS = 2 * 3600_000;
 const DRAFT_PREFIX = "lyb-draft:";
 
-export const DRAFT_FIELDS = ["businessName", "contactName", "firstName", "lastName", "phone", "website", "address", "city", "category", "message", "wantsSpotlight", "wantsJobPosting", "newsletter"] as const;
+export const DRAFT_FIELDS = ["businessName", "contactName", "firstName", "lastName", "phone", "website", "address", "city", "category", "message", "wantsSpotlight", "wantsJobPosting", "newsletter", "advertisingInterest"] as const;
 export type ApplicationDraft = Partial<Record<(typeof DRAFT_FIELDS)[number], string>> & { claimSlug?: string };
 
 function draftKey(token: string) {

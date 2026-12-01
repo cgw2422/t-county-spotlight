@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Ban, Archive, CheckCircle2, Trash2 } from "lucide-react";
+import { ExternalLink, Ban, Archive, CheckCircle2, Megaphone, Trash2 } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime } from "@/lib/utils";
@@ -49,6 +50,8 @@ export default async function EditBusinessPage({ params, searchParams }: { param
     countListingEvents(id),
     getBusinessSpotlightArticles(id),
   ]);
+  const adUser = b.advertisingInterestUpdatedById ? await db.user.findUnique({ where: { id: b.advertisingInterestUpdatedById }, select: { name: true, email: true } }) : null;
+  const adUpdatedBy = adUser ? adUser.name || adUser.email : null;
   const spotlighted = spotlightArticles.some((a) => a.live);
   const tierLabel = entitlements.tier === "PREMIUM" ? "Premium" : "Free";
   const now = new Date();
@@ -71,6 +74,15 @@ export default async function EditBusinessPage({ params, searchParams }: { param
       />
       {claimed && <div className="mb-4"><Notice tone="success">Claim approved. The applicant was added as an owner of this existing listing — its content, photos, recommendations and membership were not changed.{owner === "new" && " An owner account was created without a password — use Listing Access → Resend invitation to email them a secure link to set one."}</Notice></div>}
       {created && <div className="mb-4"><Notice tone="success">Business created. Add photos, owners and linked articles using the tabs below.{owner === "new" && " An owner account was created without a password — use Listing Access → Resend invitation to email them a secure link to set one."}</Notice></div>}
+      {/* Advertising & sponsorship lead preference (business-level, set by the owner). */}
+      <div className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm ${b.advertisingInterest ? "border-brand-200 bg-brand-50 text-navy-900" : "border-slate-200 bg-white text-slate-600"}`} data-testid="admin-advertising-interest">
+        <Megaphone className="h-4 w-4 shrink-0" aria-hidden />
+        <span><strong>Advertising &amp; sponsorship interest:</strong> {b.advertisingInterest ? "Yes, wants information about advertising, sponsorship and promotional opportunities" : "No"}</span>
+        <span className="text-xs text-slate-500" data-testid="admin-advertising-updated">
+          {b.advertisingInterestUpdatedAt ? `Last updated ${formatDateTime(b.advertisingInterestUpdatedAt)}${adUpdatedBy ? ` by ${adUpdatedBy}` : ""}` : "Never set (off by default)"}
+        </span>
+        {b.advertisingInterest && <Link href="/admin/businesses/?advertising=yes" className="ml-auto text-xs font-semibold text-brand-700 hover:underline">All interested businesses</Link>}
+      </div>
       <ClientTabs
         tabs={[
           { id: "details", label: "Details", content: <BusinessForm b={b} categories={categories} selectedCategoryIds={b.categories.map((c) => c.id)} spotlightArticles={spotlightArticles} /> },

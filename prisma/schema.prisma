@@ -179,6 +179,12 @@ model Business {
   publishedAt    DateTime?
   deletedAt      DateTime?
   createdAt      DateTime      @default(now())
+  /// Owner opted in to hear about advertising, sponsorship and promotional opportunities (a sales lead only:
+  /// never affects membership, visibility or features). Off until the business explicitly opts in.
+  advertisingInterest          Boolean   @default(false)
+  /// When the preference last changed, and by which account (null = set by staff or on application approval)
+  advertisingInterestUpdatedAt DateTime?
+  advertisingInterestUpdatedById String?
   updatedAt      DateTime      @updatedAt
 
   categories    BusinessCategory[]

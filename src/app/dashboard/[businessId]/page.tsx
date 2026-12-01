@@ -7,9 +7,11 @@ import { businessHref } from "@/lib/links";
 import { PageHeader, Panel, StatusBadge } from "@/components/dashboard/shell";
 import { readHours } from "@/components/dashboard/text";
 import { PlanLimits } from "@/components/dashboard/plan-limits";
-import { setSetupChecklistHidden } from "./actions";
+import { setAdvertisingInterestAction, setSetupChecklistHidden } from "./actions";
+import { ADVERTISING_INTEREST_DASHBOARD_HELP, ADVERTISING_INTEREST_LABEL } from "@/lib/advertising-interest-shared";
 import { isListingUpgradeable } from "@/lib/membership-eligibility";
 import { countListingEvents } from "@/lib/listing-limits";
+import { formatDate } from "@/lib/utils";
 import { RECOMMENDATION_TRUST_NOTE, recommendationCountText, visibleRecommendationCount } from "@/lib/recommendations-shared";
 
 export const dynamic = "force-dynamic";
@@ -201,6 +203,26 @@ export default async function OverviewPage({ params, searchParams }: { params: P
         )}
       </Panel>}
 
+      {/* Business-level contact preference only: never changes membership, visibility or features. */}
+      <section id="advertising" className="scroll-mt-24">
+        <Panel title="Advertising & sponsorship opportunities" description="Want to hear about ways to promote your business on T County Connect? Totally optional.">
+          {(notice === "advertising-on" || notice === "advertising-off") && (
+            <p role="status" className="mb-3 rounded-lg bg-hillside-50 px-3 py-2 text-sm text-hillside-800" data-testid="advertising-saved">
+              {notice === "advertising-on" ? "Saved. We’ll share advertising and sponsorship opportunities with you." : "Saved. You won’t receive advertising and sponsorship information."}
+            </p>
+          )}
+          <form action={setAdvertisingInterestAction.bind(null, business.id)} className="space-y-3" data-testid="advertising-form">
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" name="advertisingInterest" defaultChecked={b.advertisingInterest} disabled={!canManageOwnership(role)} className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600" data-testid="advertising-toggle" />
+              <span><span className="block font-medium text-navy-900">{ADVERTISING_INTEREST_LABEL}</span><span className="mt-0.5 block text-slate-600">{ADVERTISING_INTEREST_DASHBOARD_HELP}</span></span>
+            </label>
+            {canManageOwnership(role)
+              ? <button type="submit" className="btn-secondary btn-sm" data-testid="advertising-save">Save preference</button>
+              : <p className="text-xs text-slate-500">Only the listing&rsquo;s owner can change this.</p>}
+            {b.advertisingInterestUpdatedAt && <p className="text-xs text-slate-500" data-testid="advertising-updated">Last updated {formatDate(b.advertisingInterestUpdatedAt)}</p>}
+          </form>
+        </Panel>
+      </section>
     </div>
   );
 }

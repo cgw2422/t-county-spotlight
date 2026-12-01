@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Store, Pencil, ExternalLink, RotateCcw } from "lucide-react";
+import { Plus, Store, Pencil, ExternalLink, RotateCcw, Megaphone, Download } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -22,6 +22,7 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
   await requireStaff();
   const sp = await searchParams;
   const q = spGet(sp, "q"), status = spGet(sp, "status"), category = spGet(sp, "category"), city = spGet(sp, "city");
+  const advertising = spGet(sp, "advertising"); // "yes" = interested in advertising & sponsorship information
   const { page, take, skip, perPage } = pageParams(sp);
   const deleted = status === "deleted";
   const where: Prisma.BusinessWhereInput = {
@@ -30,12 +31,13 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { address: { contains: q, mode: "insensitive" } }] } : {}),
     ...(category ? { categories: { some: { id: category } } } : {}),
     ...(city ? { city } : {}),
+    ...(advertising === "yes" ? { advertisingInterest: true } : advertising === "no" ? { advertisingInterest: false } : {}),
   };
-  const [rows, total, categories, cities] = await Promise.all([
+  const [rows, total, categories, cities, interested] = await Promise.all([
     db.business.findMany({
       where, skip, take, orderBy: { name: "asc" },
       select: {
-        id: true, name: true, slug: true, city: true, status: true, logoUrl: true, isFeatured: true, updatedAt: true, wpId: true,
+        id: true, name: true, slug: true, city: true, status: true, logoUrl: true, isFeatured: true, updatedAt: true, wpId: true, advertisingInterest: true,
         // Spotlight = linked to a published Business Spotlight article (derived, not a flag).
         articles: { where: { article: publishedSpotlightArticleWhere() }, select: { articleId: true }, take: 1 },
         categories: { select: { name: true } }, _count: { select: { owners: true } },
@@ -45,6 +47,7 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
     db.business.count({ where }),
     db.businessCategory.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     db.business.findMany({ where: { deletedAt: null, city: { not: null } }, distinct: ["city"], select: { city: true } }),
+    db.business.count({ where: { advertisingInterest: true, deletedAt: null } }),
   ]);
   const cityOptions = [...new Set([...TUSCARAWAS_CITIES, ...cities.map((c) => c.city!)])].sort();
 
@@ -53,7 +56,7 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
       <PageHeader
         title="Businesses"
         description="The local business directory."
-        actions={<><Link href="/admin/businesses/categories/" className="btn-secondary">Categories</Link><Link href="/admin/businesses/new/" className="btn-primary"><Plus className="h-4 w-4" /> Add business</Link></>}
+        actions={<><Link href="/admin/businesses/?advertising=yes" className="btn-secondary" data-testid="advertising-count"><Megaphone className="h-4 w-4" /> Advertising leads: {interested}</Link><a href="/admin/businesses/advertising-leads.csv" className="btn-secondary" data-testid="advertising-export"><Download className="h-4 w-4" /> Export leads (CSV)</a><Link href="/admin/businesses/categories/" className="btn-secondary">Categories</Link><Link href="/admin/businesses/new/" className="btn-primary"><Plus className="h-4 w-4" /> Add business</Link></>}
       />
       <div className="card overflow-hidden">
         <ListToolbar
@@ -62,12 +65,13 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
             { name: "status", label: "Status", options: [...["PUBLISHED", "DRAFT", "PENDING", "SUSPENDED", "ARCHIVED"].map((s) => ({ value: s, label: s[0] + s.slice(1).toLowerCase() })), { value: "deleted", label: "Deleted" }] },
             { name: "category", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) },
             { name: "city", label: "City", options: cityOptions.map((c) => ({ value: c, label: c })) },
+            { name: "advertising", label: "Advertising interest", options: [{ value: "yes", label: "Interested" }, { value: "no", label: "Not interested" }] },
           ]}
         />
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
-          empty={<EmptyState icon={Store} title={q || status || category || city ? "No businesses match your filters" : "No businesses yet"}>{!q && !status && <Link href="/admin/businesses/new/" className="font-semibold text-brand-700">Add the first business</Link>}</EmptyState>}
+          empty={<EmptyState icon={Store} title={q || status || category || city || advertising ? "No businesses match your filters" : "No businesses yet"}>{!q && !status && <Link href="/admin/businesses/new/" className="font-semibold text-brand-700">Add the first business</Link>}</EmptyState>}
           columns={[
             {
               header: "Business", primary: true, className: "min-w-[240px]",
@@ -82,6 +86,7 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
                     <div className="mt-0.5 flex flex-wrap gap-1">
                       {r.articles.length > 0 && <span className="badge-blue">Spotlight</span>}
                       {r.isFeatured && <span className="badge-orange">Featured</span>}
+                      {r.advertisingInterest && <span className="badge-blue" title="Wants information about advertising & sponsorship">Ad interest</span>}
                       {r.wpId && <span className="badge-gray">Imported</span>}
                     </div>
                   </div>

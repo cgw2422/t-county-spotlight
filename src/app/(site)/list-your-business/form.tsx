@@ -8,6 +8,7 @@ import { PrivacyPolicyLink } from "@/components/ui/privacy-link";
 import { NewPasswordFields } from "@/components/account/password-fields";
 import { echoed, echoedChecked } from "@/components/dashboard/fields";
 import { PRIVACY_PATH, REGISTER_NEWSLETTER_LABEL, SIGNUP_DISCLAIMER } from "@/lib/newsletter/copy";
+import { ADVERTISING_INTEREST_HELP, ADVERTISING_INTEREST_LABEL } from "@/lib/advertising-interest-shared";
 import { submitApplication, type ApplicationFormState } from "./actions";
 
 function Err({ state, name }: { state: ApplicationFormState; name: string }) {
@@ -15,7 +16,7 @@ function Err({ state, name }: { state: ApplicationFormState; name: string }) {
   return m ? <p id={`${name}-err`} className="mt-1 text-sm text-red-600">{m}</p> : null;
 }
 
-export type ApplicationDefaults = Partial<Record<"businessName" | "email" | "contactName" | "firstName" | "lastName" | "phone" | "website" | "address" | "city" | "category" | "message" | "wantsSpotlight" | "wantsJobPosting" | "newsletter", string>>;
+export type ApplicationDefaults = Partial<Record<"businessName" | "email" | "contactName" | "firstName" | "lastName" | "phone" | "website" | "address" | "city" | "category" | "message" | "wantsSpotlight" | "wantsJobPosting" | "newsletter" | "advertisingInterest", string>>;
 
 /**
  * Signed in: the application form (no password fields; name/email prefilled from the account).
@@ -176,6 +177,14 @@ export function ApplicationForm({ categories, cities, defaults, claimSlug, signe
           <span className="font-medium text-slate-900">Posting a job opening</span>
         </label>
       </fieldset>
+      {/* Optional, unchecked: a business-level advertising & sponsorship lead preference (no purchase, no effect on the listing). */}
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-brand-200" data-testid="lyb-advertising">
+        <input type="checkbox" name="advertisingInterest" defaultChecked={checked("advertisingInterest")} className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600" />
+        <span className="text-sm">
+          <span className="block font-semibold text-navy-900">{ADVERTISING_INTEREST_LABEL} <span className="font-normal text-slate-500">(optional)</span></span>
+          <span className="mt-0.5 block text-slate-600">{ADVERTISING_INTEREST_HELP}</span>
+        </span>
+      </label>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-brand-200" data-testid="lyb-newsletter">
         <input type="checkbox" name="newsletter" defaultChecked={checked("newsletter")} className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600" />
         <span className="text-sm">

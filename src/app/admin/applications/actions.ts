@@ -8,7 +8,8 @@ import { audit } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
 import { buildApprovalEmail } from "@/lib/approval-email";
 import { slugify, TUSCARAWAS_CITIES } from "@/lib/utils";
-import { applicationClaim } from "@/lib/applications";
+import { applicationClaim, applicationWantsAdvertising } from "@/lib/applications";
+import { setAdvertisingInterest } from "@/lib/advertising-interest";
 import { isBusinessClaimed } from "@/lib/application-flow";
 import { lockBusinessRow } from "@/lib/listing-limits";
 import { loadListing, sendSetupInvitation } from "@/lib/listing-access";
@@ -93,6 +94,8 @@ export async function approveApplication(_: ActionState, fd: FormData): Promise<
       throw e;
     }
     const { business, owner, createdUser } = r;
+    // The claimant's opt-in moves to the business; without it the listing keeps its current preference.
+    if (applicationWantsAdvertising(app)) await setAdvertisingInterest(business.id, true, { userId: owner.id, source: "claim" });
     await audit(user.id, "application.approve_claim", "BusinessApplication", app.id, { name: app.businessName, businessId: business.id, ownerEmail: owner.email, createdUser, linkedAccount: !!app.userId });
     const listing = await loadListing({ kind: "business", id: business.id });
     // No password yet (older applications): the usual Listing Access setup invitation.
@@ -148,6 +151,7 @@ export async function approveApplication(_: ActionState, fd: FormData): Promise<
     throw e;
   }
   const { business, owner, createdUser } = r;
+  if (applicationWantsAdvertising(app)) await setAdvertisingInterest(business.id, true, { userId: owner?.id ?? app.userId ?? null, source: "application" });
   await audit(user.id, "application.approve", "BusinessApplication", app.id, { name: app.businessName, businessId: business.id, createdUser, ownerEmail: owner?.email ?? null, linkedAccount: !!app.userId });
   const listing = owner ? await loadListing({ kind: "business", id: business.id }) : null;
   const invite = listing && owner ? await sendSetupInvitation(listing, owner, "OWNER", actor) : null;
