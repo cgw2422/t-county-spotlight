@@ -43,12 +43,11 @@ export function BusinessImagePlaceholder({ name, category, className }: { name: 
 }
 
 /**
- * Business card image area. Photos fill the frame (object-cover, owner focal
- * point); logos/graphics are shown whole (object-contain) so text is never
- * cropped; missing or broken images fall back to the branded placeholder.
+ * Business card image area. The cover is shown whole (never cropped) over a blurred copy of itself; a logo is
+ * shown whole on white; missing or broken images fall back to the branded placeholder.
  */
-export function BusinessCardImage({ name, category, coverUrl, logoUrl, objectPosition, sizes }: {
-  name: string; category?: string | null; coverUrl?: string | null; logoUrl?: string | null; objectPosition?: string; sizes: string;
+export function BusinessCardImage({ name, category, coverUrl, logoUrl, sizes }: {
+  name: string; category?: string | null; coverUrl?: string | null; logoUrl?: string | null; sizes: string;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const photo = coverUrl && coverUrl !== logoUrl && failed !== coverUrl ? coverUrl : null;
@@ -56,9 +55,15 @@ export function BusinessCardImage({ name, category, coverUrl, logoUrl, objectPos
   const src = photo ?? logo;
   if (!src) return <BusinessImagePlaceholder name={name} category={category} />;
   const unoptimized = src.endsWith(".svg") || src.startsWith("data:");
+  // Covers are uploaded wide (recommended 1920 × 600, 3.2:1) and often carry text, so the card shows the whole
+  // cover (object-contain) over a blurred, dimmed copy of itself (same URL, one download) rather than cropping it.
   return photo ? (
-    <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} onError={() => setFailed(src)}
-      className="object-cover transition duration-500 group-hover:scale-105" style={objectPosition ? { objectPosition } : undefined} />
+    <>
+      <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} aria-hidden="true"
+        className="scale-110 object-cover opacity-80 blur-xl brightness-75" />
+      <Image src={src} alt="" fill sizes={sizes} unoptimized={unoptimized} onError={() => setFailed(src)}
+        className="object-contain transition duration-500 group-hover:scale-[1.03]" data-testid="business-card-cover" />
+    </>
   ) : (
     <div className="absolute inset-0 bg-white p-4">
       <div className="relative h-full w-full">
