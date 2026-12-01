@@ -24,7 +24,7 @@ export async function SiteHeader() {
           </div>
         </div>
       )}
-      <header className={cn("sticky top-0 z-40 border-b border-slate-200/80 bg-white pt-safe", festive && "festive-header")}>
+      <header className={cn("sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 pt-safe backdrop-blur supports-[backdrop-filter]:bg-white/80", festive && "festive-header")}>
         {festive?.on.lightStrand && <ChristmasLightStrand twinkle={festive.on.twinkle} className="top-[var(--safe-top)]" />}
         <div className="container-page flex h-16 items-center gap-4 lg:h-[72px]">
           {festive?.on.logoAccent ? (

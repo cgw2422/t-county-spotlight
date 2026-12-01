@@ -39,8 +39,11 @@ const FALLBACK: Partial<Record<BrandAssetName, string>> = {
   "mark.png": "/icons/icon-512.png",
 };
 
+/** Bump when the generation itself changes, so browsers fetch the new files (URLs are cached for a year). */
+const GENERATION = "2"; // 2: logo background outside the artwork is transparent
+
 export function brandVersion(sourceUrl: string, iconUrl?: string | null) {
-  return crypto.createHash("sha1").update(`${sourceUrl}|${iconUrl ?? ""}|${DEFAULT_BRAND_LOGO_WHITE_URL}`).digest("hex").slice(0, 10);
+  return crypto.createHash("sha1").update(`${sourceUrl}|${iconUrl ?? ""}|${DEFAULT_BRAND_LOGO_WHITE_URL}|${GENERATION}`).digest("hex").slice(0, 10);
 }
 
 /** Public URL of a brand asset (versioned so caches refresh when the logo changes). */
@@ -94,6 +97,84 @@ async function loadSource(url: string): Promise<Buffer> {
 }
 
 const WHITE = { r: 255, g: 255, b: 255, alpha: 1 };
+
+/**
+ * Makes the white background AROUND the artwork transparent: a flood fill from the image edges through
+ * near-white pixels. White areas enclosed by the artwork (inside the county outline, the courthouse) are not
+ * reachable from the edges and stay white. Anti-aliased edge pixels get partial transparency (white is
+ * "un-mixed" out of them) so the logo has no white fringe on tinted backgrounds. Other pixels are untouched.
+ */
+export async function transparentOutside(src: Buffer): Promise<Buffer> {
+  const { data, info } = await sharp(src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const n = w * h;
+  const minc = (i: number) => Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+  const light = (i: number) => data[i * 4 + 3] < 16 || minc(i) >= 236;
+  const bg = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  let sp = 0;
+  const push = (i: number) => { if (!bg[i] && light(i)) { bg[i] = 1; stack[sp++] = i; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (sp) {
+    const p = stack[--sp];
+    const x = p % w;
+    if (x > 0) push(p - 1);
+    if (x < w - 1) push(p + 1);
+    if (p >= w) push(p - w);
+    if (p < n - w) push(p + w);
+  }
+  // Enclosed white areas: only the county's interior stays white (the largest enclosed area and anything
+  // inside its bounds, such as the gaps in the courthouse). Small enclosed areas elsewhere, like the inside of
+  // the letter O, become transparent too.
+  const comp = new Int32Array(n).fill(-1);
+  const comps: { size: number; minX: number; minY: number; maxX: number; maxY: number; pixels: number[] }[] = [];
+  for (let start = 0; start < n; start++) {
+    if (bg[start] || comp[start] !== -1 || !light(start)) continue;
+    const c = { size: 0, minX: w, minY: h, maxX: 0, maxY: 0, pixels: [] as number[] };
+    comp[start] = comps.length; sp = 0; stack[sp++] = start;
+    while (sp) {
+      const p = stack[--sp];
+      const x = p % w, y = (p / w) | 0;
+      c.size++; c.pixels.push(p);
+      if (x < c.minX) c.minX = x; if (x > c.maxX) c.maxX = x; if (y < c.minY) c.minY = y; if (y > c.maxY) c.maxY = y;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
+        if (q < 0 || q >= n || bg[q] || comp[q] !== -1 || !light(q)) continue;
+        comp[q] = comps.length; stack[sp++] = q;
+      }
+    }
+    comps.push(c);
+  }
+  const county = comps.reduce<(typeof comps)[number] | null>((m, c) => (!m || c.size > m.size ? c : m), null);
+  for (const c of comps) {
+    if (c === county) continue;
+    const inside = county && c.minX >= county.minX && c.maxX <= county.maxX && c.minY >= county.minY && c.maxY <= county.maxY;
+    if (!inside) for (const p of c.pixels) bg[p] = 1;
+  }
+  // Edge ring: up to 2px from the background, de-matted against white ("color to alpha").
+  const ring = new Uint8Array(n);
+  for (let pass = 0; pass < 2; pass++) {
+    const near = (i: number) => bg[i] === 1 || (pass > 0 && ring[i] === pass);
+    const next: number[] = [];
+    for (let p = 0; p < n; p++) {
+      if (bg[p] || ring[p]) continue;
+      const x = p % w;
+      if ((x > 0 && near(p - 1)) || (x < w - 1 && near(p + 1)) || (p >= w && near(p - w)) || (p < n - w && near(p + w))) next.push(p);
+    }
+    for (const p of next) ring[p] = pass + 1;
+  }
+  for (let p = 0; p < n; p++) {
+    const o = p * 4;
+    if (bg[p]) { data[o + 3] = 0; continue; }
+    if (!ring[p] || data[o + 3] < 255) continue;
+    const a = Math.max(255 - data[o], 255 - data[o + 1], 255 - data[o + 2]) / 255;
+    if (a >= 0.98) continue;
+    if (a <= 0.02) { data[o + 3] = 0; continue; }
+    for (let c = 0; c < 3; c++) data[o + c] = Math.round(Math.max(0, Math.min(255, 255 - (255 - data[o + c]) / a)));
+    data[o + 3] = Math.round(a * 255);
+  }
+  return sharp(data, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
+}
 
 /**
  * Extract the county-outline mark from the horizontal logo: the largest
@@ -254,7 +335,8 @@ export async function renderBrandAsset(name: BrandAssetName, sourceUrl: string, 
         return sharp(trimmedWhite).resize({ width: spec.width, withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
       }
       const trimmed = await sharp(src).flatten({ background: "#ffffff" }).trim({ background: "#ffffff", threshold: 20 }).png().toBuffer();
-      if (spec.kind === "logo") return sharp(trimmed).resize({ width: spec.width, withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
+      // Logo files: transparent around the artwork (the white inside the county outline stays).
+      if (spec.kind === "logo") return sharp(await transparentOutside(trimmed)).resize({ width: spec.width, withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
       // A separately supplied official icon is used as-is (trimmed); otherwise crop the mark from the logo.
       const mark = iconUrl
         ? await sharp(await loadSource(iconUrl)).flatten({ background: "#ffffff" }).trim({ background: "#ffffff", threshold: 20 }).png().toBuffer()
