@@ -1,16 +1,19 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { FormMessage, type ActionState } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { EventDetailsFields } from "@/components/events/event-details-fields";
+import { CommunityField } from "@/components/public/community-field";
 import { submitEvent } from "./actions";
 
 type Props = {
   categories: { id: string; name: string }[];
   cities: string[];
+  /** Events accept "Outside of T County" listings. */
+  allowOutside?: boolean;
   businesses: { id: string; name: string }[];
   organizations?: { id: string; name: string }[];
   signedInEmail: string | null;
@@ -23,8 +26,8 @@ function Err({ state, name }: { state: ActionState; name: string }) {
   return m ? <p id={`${name}-err`} className="mt-1 text-sm text-red-600">{m}</p> : null;
 }
 
-export function EventSubmitForm({ categories, cities, businesses, organizations = [], signedInEmail, canUpload, today }: Props) {
-  const [state, action] = useActionState(submitEvent, null);
+export function EventSubmitForm({ categories, cities, allowOutside = false, businesses, organizations = [], signedInEmail, canUpload, today }: Props) {
+  const [state, action, pending] = useActionState(submitEvent, null);
   const [allDay, setAllDay] = useState(false);
   const [isFree, setIsFree] = useState(true);
   const [businessId, setBusinessId] = useState(businesses[0]?.id ?? "");
@@ -45,7 +48,7 @@ export function EventSubmitForm({ categories, cities, businesses, organizations 
   }
 
   return (
-    <form action={action} className="space-y-8" noValidate>
+    <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} className="space-y-8" noValidate>
       <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <label htmlFor="company_website">Leave this empty</label>
         <input id="company_website" name="company_website" type="text" tabIndex={-1} autoComplete="off" />
@@ -144,12 +147,17 @@ export function EventSubmitForm({ categories, cities, businesses, organizations 
             <label htmlFor="locationName" className="label">Venue name</label>
             <input id="locationName" name="locationName" maxLength={150} className="input" placeholder="e.g. Tuscora Park" />
           </div>
-          <div>
-            <label htmlFor="city" className="label">Town <span className="text-red-600">*</span></label>
-            <input id="city" name="city" list="city-list" required maxLength={80} className="input" {...inv("city")} />
-            <datalist id="city-list">{cities.map((c) => <option key={c} value={c} />)}</datalist>
-            <Err state={state} name="city" />
-          </div>
+          {allowOutside ? (
+            // Events accept "Outside of T County" listings (Admin → Community pages): the shared community picker.
+            <CommunityField name="city" label="Town" allowOutside errors={state?.fieldErrors ?? {}} className="sm:col-span-2" />
+          ) : (
+            <div>
+              <label htmlFor="city" className="label">Town <span className="text-red-600">*</span></label>
+              <input id="city" name="city" list="city-list" required maxLength={80} className="input" {...inv("city")} />
+              <datalist id="city-list">{cities.map((c) => <option key={c} value={c} />)}</datalist>
+              <Err state={state} name="city" />
+            </div>
+          )}
         </div>
         <div>
           <label htmlFor="address" className="label">Street address</label>
@@ -201,7 +209,7 @@ export function EventSubmitForm({ categories, cities, businesses, organizations 
 
       <FormMessage state={state} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SubmitButton className="btn-primary sm:min-w-48" pendingText="Submitting…">Submit event</SubmitButton>
+        <SubmitButton className="btn-primary sm:min-w-48" pendingText="Submitting…" pending={pending}>Submit event</SubmitButton>
         <p className="text-sm text-slate-500">Events are reviewed before they appear on the calendar.</p>
       </div>
     </form>

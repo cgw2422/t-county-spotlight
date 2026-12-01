@@ -13,6 +13,8 @@ import type { ActionState } from "@/components/ui/form-message";
 import { nyDateKey } from "@/components/public/dates";
 import { getBusinessEntitlements } from "@/lib/entitlements";
 import { createEventWithinLimit } from "@/lib/listing-limits";
+import { isCommunityError, readCommunity } from "@/lib/outside-county";
+import { outsideAllowed } from "@/lib/outside-county-server";
 import { VENDOR_INFO_MAX, parseEventTags } from "@/lib/events";
 
 const optionalUrl = z.string().trim().max(500).optional().transform((v) => v || undefined)
@@ -73,6 +75,10 @@ export async function submitEvent(_prev: ActionState, fd: FormData): Promise<Act
     return { error: "Please fix the highlighted fields.", fieldErrors };
   }
   const d = parsed.data;
+  // Town: free text as before, or the shared community picker (incl. "Outside of T County") while Events accept it.
+  const outsideOn = await outsideAllowed("events");
+  const place = outsideOn ? readCommunity(get, { name: "city", allowOutside: true, clean: (t) => sanitizePlain(t, 80) }) : null;
+  if (outsideOn && (!place || isCommunityError(place))) return { error: place?.error ?? "Add the town", fieldErrors: { [place?.field ?? "city"]: place?.error ?? "Add the town" } };
 
   const email = user?.email ?? d.email;
   if (!user && (!email || !z.email().safeParse(email).success)) return { error: "Please add your email so we can follow up.", fieldErrors: { email: "Enter a valid email" } };
@@ -108,7 +114,8 @@ export async function submitEvent(_prev: ActionState, fd: FormData): Promise<Act
   const imageUrl = d.imageUrl && (d.imageUrl.startsWith("/media/") || /^https:\/\//.test(d.imageUrl)) && user && (isStaff(user) || businessId) ? d.imageUrl : null;
 
   const title = sanitizePlain(d.title, 150);
-  const city = sanitizePlain(d.city, 80);
+  const city = place && !isCommunityError(place) ? place.community : sanitizePlain(d.city, 80);
+  const outside = place && !isCommunityError(place) ? { outsideCounty: place.outsideCounty, state: place.state } : { outsideCounty: false, state: null };
   const dedupeKey = crypto.createHash("sha256").update(`${title.toLowerCase()}|${nyDateKey(startAt)}|${city.toLowerCase()}`).digest("hex");
   const existing = await db.event.findUnique({ where: { dedupeKey }, select: { id: true } });
   if (existing) return { ok: true, message: "Good news — this event is already on our calendar (or waiting for review). Thanks for letting us know!" };
@@ -124,7 +131,7 @@ export async function submitEvent(_prev: ActionState, fd: FormData): Promise<Act
       description: d.description ? toHtml(sanitizePlain(d.description, 5000)) : null,
       locationName: sanitizePlain(d.locationName, 150) || null,
       address: sanitizePlain(d.address, 200) || null,
-      city,
+      city, ...outside,
       organizer: sanitizePlain(d.organizer, 150) || null,
       ticketUrl: d.ticketUrl ?? null,
       isFree: d.isFree,

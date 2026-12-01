@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, Card, Notice } from "@/components/admin/page-header";
 import { ActionButton } from "@/components/admin/action-button";
-import { TUSCARAWAS_CITIES, formatDateTime } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { getLightsSettings } from "@/lib/lights/server";
 import { PERMISSION_LABEL, RELATIONSHIP_LABEL, STATUS_LABEL, isOneOf, PERMISSION_STATUSES, STATUSES, publishBlocker, lightHref } from "@/lib/lights/shared";
 import { parseSchedule } from "@/lib/lights/schedule";
@@ -48,8 +48,8 @@ export default async function DisplayEditPage({ params, searchParams }: { params
       {d && d.status !== "published" && blocker && <div className="mb-4"><Notice tone="warn" title="Can't be published yet">{blocker}</Notice></div>}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card title="Display details">
-          <DisplayForm communities={[...TUSCARAWAS_CITIES]} v={{
-            id: d?.id ?? null, name: d?.name ?? "", category: d?.category ?? "residential", community: d?.community ?? "", address: d?.address ?? "", description: d?.description ?? "",
+          <DisplayForm v={{
+            id: d?.id ?? null, name: d?.name ?? "", category: d?.category ?? "residential", community: d?.community ?? "", outsideCounty: d?.outsideCounty ?? false, state: d?.state ?? null, address: d?.address ?? "", description: d?.description ?? "",
             hours: d?.hours ?? "", schedule: parseSchedule(d?.schedule ?? null), startDate: day(d?.startDate ?? null), endDate: day(d?.endDate ?? null), admission: d?.admission ?? "free", admissionDetails: d?.admissionDetails ?? "",
             radioFrequency: d?.radioFrequency ?? "", website: d?.website ?? "", permissionStatus: d?.permissionStatus ?? "confirmed", adminNotes: d?.adminNotes ?? "",
             season: d?.season ?? settings.season, photos: d?.photos ?? [], latitude: d?.latitude ?? null, longitude: d?.longitude ?? null, featured: d?.featured ?? false, status: d?.status ?? "pending",

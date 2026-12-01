@@ -108,12 +108,14 @@ export type FestiveConfig = {
 export const DEFAULT_PROMO: FestivePromo = {
   eyebrow: "T County Christmas Lights",
   title: "Find the best Christmas lights in T County",
-  text: "Explore the interactive map of light displays across Tuscarawas County, plan a driving tour and vote for your favorites.",
+  text: "Explore the interactive map of light displays in Tuscarawas County and surrounding areas, plan a driving tour and vote for your favorites.",
   ctaLabel: "Explore the Lights Map",
   ctaHref: "/lights/",
   secondaryLabel: "Submit a display",
   secondaryHref: "/lights/submit/",
 };
+/** The first default promo text (saved with earlier settings): replaced by the current default. */
+const LEGACY_PROMO_TEXT = "Explore the interactive map of light displays across Tuscarawas County, plan a driving tour and vote for your favorites.";
 export const DEFAULT_FOOTER_MESSAGE = "Merry Christmas from T County Connect";
 
 export const DEFAULT_FESTIVE: FestiveConfig = {
@@ -163,7 +165,7 @@ export function normalizeFestive(v: unknown): FestiveConfig {
     promo: {
       eyebrow: str(p.eyebrow, 60, DEFAULT_PROMO.eyebrow),
       title: str(p.title, 90, DEFAULT_PROMO.title),
-      text: str(p.text, 240, DEFAULT_PROMO.text),
+      text: p.text === LEGACY_PROMO_TEXT ? DEFAULT_PROMO.text : str(p.text, 240, DEFAULT_PROMO.text),
       ctaLabel: str(p.ctaLabel, 40, DEFAULT_PROMO.ctaLabel),
       ctaHref: href(p.ctaHref, DEFAULT_PROMO.ctaHref) || DEFAULT_PROMO.ctaHref,
       secondaryLabel: typeof p.secondaryLabel === "string" ? p.secondaryLabel.trim().slice(0, 40) : DEFAULT_PROMO.secondaryLabel,

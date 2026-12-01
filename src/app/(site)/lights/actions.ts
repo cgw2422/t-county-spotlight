@@ -14,6 +14,8 @@ import { formAgeSeconds } from "@/lib/garage-sales";
 import type { ActionState } from "@/components/ui/form-message";
 import { geocodeAddress, getLightsSettings, uniqueLightSlug } from "@/lib/lights/server";
 import { ADMISSIONS, CATEGORIES, RELATIONSHIPS } from "@/lib/lights/shared";
+import { isCommunityError, placeLabel, readCommunity } from "@/lib/outside-county";
+import { outsideAllowed } from "@/lib/outside-county-server";
 import { scheduleFromForm } from "@/lib/lights/schedule";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -26,7 +28,6 @@ const url = z.string().max(500).optional().transform((v) => {
 const schema = z.object({
   name: z.string().trim().min(3, "Give the display a name, like “Main Street Light Show”.").max(120),
   address: z.string().trim().min(5, "Enter the street address.").max(200),
-  community: z.string().trim().min(2, "Choose or enter the community.").max(80),
   category: z.enum(CATEGORIES, { message: "Choose a display type." }),
   description: z.string().trim().min(20, "Tell visitors a little about it (at least a sentence).").max(2000),
   hours: z.string().trim().max(120).optional(),
@@ -58,7 +59,7 @@ export async function submitLightDisplay(_: ActionState, fd: FormData): Promise<
 
   const get = (k: string) => fd.get(k)?.toString() ?? "";
   const r = schema.safeParse({
-    name: get("name"), address: get("address"), community: get("community"), category: get("category"), description: get("description"),
+    name: get("name"), address: get("address"), category: get("category"), description: get("description"),
     hours: get("hours") || undefined, startDate: get("startDate"), endDate: get("endDate"), admission: get("admission") || "free",
     admissionDetails: get("admissionDetails") || undefined, radioFrequency: get("radioFrequency") || undefined, website: get("website") || undefined,
     email: get("email"), relationship: get("relationship"),
@@ -69,6 +70,9 @@ export async function submitLightDisplay(_: ActionState, fd: FormData): Promise<
     return { error: "Please fix the highlighted fields.", fieldErrors };
   }
   const v = r.data;
+  // Community: a T County community, or "Outside of T County" with the real town and state (when Lights accept it).
+  const place = readCommunity(get, { allowOutside: await outsideAllowed("lights"), clean: (t) => sanitizePlain(t, 80) });
+  if (!place || isCommunityError(place)) return { error: place?.error ?? "Choose the community.", fieldErrors: { [place?.field ?? "community"]: place?.error ?? "Choose the community." } };
   if (countLinks(v.name) || countLinks(v.description) > 1) return { error: "Please leave links out of the name and description (use the website field).", fieldErrors: { description: "Too many links" } };
   if (v.startDate && v.endDate && v.endDate < v.startDate) return { error: "The end date is before the start date.", fieldErrors: { endDate: "Check the dates" } };
   const sched = scheduleFromForm(get("schedule"), (t) => sanitizePlain(t, 120));
@@ -81,12 +85,12 @@ export async function submitLightDisplay(_: ActionState, fd: FormData): Promise<
   }
 
   const name = sanitizePlain(v.name, 120);
-  const community = sanitizePlain(v.community, 80);
+  const community = sanitizePlain(place.community, 80);
   const address = sanitizePlain(v.address, 200);
-  const pin = await geocodeAddress(address, community);
+  const pin = await geocodeAddress(address, community, place.state);
   const d = await db.lightDisplay.create({
     data: {
-      slug: await uniqueLightSlug(name, community), name, category: v.category, community, address, latitude: pin?.lat ?? null, longitude: pin?.lng ?? null,
+      slug: await uniqueLightSlug(name, community), name, category: v.category, community, outsideCounty: place.outsideCounty, state: place.state, address, latitude: pin?.lat ?? null, longitude: pin?.lng ?? null,
       description: sanitizePlain(v.description, 2000), photos, hours: sanitizePlain(v.hours, 120) || null, schedule: sched.schedule ?? Prisma.DbNull,
       startDate: v.startDate ? new Date(`${v.startDate}T12:00:00Z`) : null, endDate: v.endDate ? new Date(`${v.endDate}T12:00:00Z`) : null,
       admission: v.admission, admissionDetails: sanitizePlain(v.admissionDetails, 200) || null, radioFrequency: sanitizePlain(v.radioFrequency, 40) || null, website: v.website,
@@ -99,7 +103,7 @@ export async function submitLightDisplay(_: ActionState, fd: FormData): Promise<
   await audit(null, "lights.submitted", "LightDisplay", d.id, { name, category: v.category, relationship: v.relationship });
   const site = await getSettings();
   if (site.notifyAdminEmail) {
-    await sendEmail(site.notifyAdminEmail, `New Christmas lights submission: ${name}`, `${name}\n${community} · ${v.category}${v.relationship === "nominating" ? "\nNominated by someone else: confirm the owner's permission before publishing." : ""}\n\nReview it: ${absoluteUrl(`/admin/lights/displays/${d.id}/`)}`).catch(() => {});
+    await sendEmail(site.notifyAdminEmail, `New Christmas lights submission: ${name}`, `${name}\n${placeLabel({ community, outsideCounty: place.outsideCounty, state: place.state })}${place.outsideCounty ? " (outside Tuscarawas County)" : ""} · ${v.category}${v.relationship === "nominating" ? "\nNominated by someone else: confirm the owner's permission before publishing." : ""}\n\nReview it: ${absoluteUrl(`/admin/lights/displays/${d.id}/`)}`).catch(() => {});
   }
   revalidatePath("/admin/lights", "layout");
   return {

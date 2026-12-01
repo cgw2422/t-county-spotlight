@@ -6,6 +6,7 @@ import { eventCardSelect } from "./queries";
 import { activeSaleWhere, overlapsRange, todayKey } from "./garage-sales";
 import { publicStopWhere } from "./food-trucks";
 import { addDaysKey, endOfNyDay } from "@/components/public/dates";
+import { communityCity } from "@/lib/outside-county";
 import { sameCity } from "./my-t-county-shared";
 
 /**
@@ -100,8 +101,8 @@ export async function getUpcomingEventsForHome(opts: { limit: number; community:
   };
   if (!opts.community) return { items: pick(pool, limit), local: null, rest: null };
   const community = opts.community;
-  const local = pick(pool.filter((e) => sameCity(e.city, community)), limit);
-  const rest = local.length >= 3 ? [] : pick(pool.filter((e) => !sameCity(e.city, community)), limit - local.length);
+  const local = pick(pool.filter((e) => sameCity(communityCity(e), community)), limit);
+  const rest = local.length >= 3 ? [] : pick(pool.filter((e) => !sameCity(communityCity(e), community)), limit - local.length);
   return { items: [...local, ...rest], local, rest };
 }
 

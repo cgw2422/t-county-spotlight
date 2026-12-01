@@ -17,6 +17,8 @@ import { Pagination } from "@/components/public/pagination";
 import { FilterPanel } from "@/components/public/filter-panel";
 import { buildMetadata, pageParam, param, qs, type SearchParams } from "@/components/public/seo";
 import { addDaysKey, endOfNyDay, isDateKey, isMonthKey, monthInfo, nyDateKey, startOfNyDay } from "@/components/public/dates";
+import { OUTSIDE_COUNTY, OUTSIDE_COUNTY_LABEL } from "@/lib/outside-county";
+import { outsideAllowed } from "@/lib/outside-county-server";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +72,7 @@ function attrsParam(sp: Record<string, string | string[] | undefined>) {
 
 function cityParam(sp: Record<string, string | string[] | undefined>) {
   const v = param(sp, "city").toLowerCase();
+  if (v === OUTSIDE_COUNTY) return OUTSIDE_COUNTY;
   return TUSCARAWAS_CITIES.find((c) => c.toLowerCase() === v) ?? "";
 }
 
@@ -105,13 +108,17 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
   const todayKey = nyDateKey(now);
   const month = isMonthKey(param(sp, "month")) ? param(sp, "month") : todayKey.slice(0, 7);
 
-  const [categories, cityRows] = await Promise.all([
+  const [categories, cityRows, outsideCount, outsideOn] = await Promise.all([
     db.eventCategory.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, slug: true, _count: { select: { events: { where: upcomingEventWhere(now) } } } },
     }),
-    db.event.groupBy({ by: ["city"], where: { AND: [upcomingEventWhere(now), { city: { not: null } }] } }),
+    db.event.groupBy({ by: ["city"], where: { AND: [upcomingEventWhere(now), { city: { not: null }, outsideCounty: false }] } }),
+    db.event.count({ where: { AND: [upcomingEventWhere(now), { outsideCounty: true }] } }),
+    outsideAllowed("events"),
   ]);
+  // "Outside of T County" is offered (last) only while Events accept outside listings and some are upcoming.
+  const showOutside = (outsideOn && outsideCount > 0) || city === OUTSIDE_COUNTY;
   const category = categories.find((c) => c.slug === catSlug) ?? null;
   // Communities with upcoming events (plus the selected one, so it stays visible).
   const withEvents = new Set(cityRows.map((r) => r.city?.trim().toLowerCase()).filter(Boolean));
@@ -124,7 +131,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
   const extra: Prisma.EventWhereInput[] = [{ startAt: { lte: win.end } }];
   if (category) extra.push({ categoryId: category.id });
   if (q) extra.push({ OR: [{ title: { contains: q, mode: "insensitive" } }, { locationName: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }] });
-  if (city) extra.push({ city: { equals: city, mode: "insensitive" } });
+  if (city === OUTSIDE_COUNTY) extra.push({ outsideCounty: true });
+  else if (city) extra.push({ city: { equals: city, mode: "insensitive" }, outsideCounty: false });
   if (free) extra.push({ isFree: true });
   for (const a of attrs) { const w = attributeWhere(a); if (w) extra.push(w); }
   // Lists start at "now" (ended events are never upcoming); the calendar shows the whole month, as before.
@@ -153,7 +161,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
   const pills: { label: string; href: string }[] = [];
   if (view === "list" && (from || to)) pills.push({ label: [from && `From ${formatDate(startOfNyDay(from), { month: "short", day: "numeric" })}`, to && `to ${formatDate(startOfNyDay(to), { month: "short", day: "numeric" })}`].filter(Boolean).join(" "), href: listHref({ from: undefined, to: undefined }) });
   if (category) pills.push({ label: category.name, href: keepHref({ category: undefined }) });
-  if (city) pills.push({ label: city, href: keepHref({ city: undefined }) });
+  if (city) pills.push({ label: city === OUTSIDE_COUNTY ? OUTSIDE_COUNTY_LABEL : city, href: keepHref({ city: undefined }) });
   if (free) pills.push({ label: "Free", href: keepHref({ free: undefined }) });
   for (const a of attrs) pills.push({ label: EVENT_ATTRIBUTE_FILTERS.find((f) => f.key === a)!.label, href: keepHref({ attr: toggleAttr(a) }) });
   if (q) pills.push({ label: `“${q}”`, href: keepHref({ q: undefined }) });
@@ -176,8 +184,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
       <div>
         <label htmlFor="ev-city" className="label">Community</label>
         <select id="ev-city" name="city" defaultValue={city} className="input">
-          <option value="">All of Tuscarawas County</option>
-          {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="">{showOutside ? "All communities" : "All of Tuscarawas County"}</option>
+          {cities.filter((c) => c !== OUTSIDE_COUNTY).map((c) => <option key={c} value={c}>{c}</option>)}
+          {showOutside && <option value={OUTSIDE_COUNTY}>{OUTSIDE_COUNTY_LABEL}</option>}
         </select>
       </div>
       <div>

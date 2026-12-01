@@ -28,6 +28,7 @@ import { communityHref } from "@/lib/communities-shared";
 import { NewsletterSignup } from "@/components/newsletter/newsletter-signup";
 import { EventReminder } from "@/components/public/event-reminder";
 import { getCurrentUser } from "@/lib/auth";
+import { placeLabel } from "@/lib/outside-county";
 import { readNotificationPrefs } from "@/lib/notification-categories";
 
 export const dynamic = "force-dynamic";
@@ -48,8 +49,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const next = expandOccurrences([e], now, new Date(now.getTime() + 730 * 86400_000), 1)[0];
   const when = formatDate(next?.occurrenceStart ?? e.startAt, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
   return buildMetadata({
-    title: `${e.title} — ${when}${e.city ? `, ${e.city}` : ""}`,
-    description: stripHtml(e.description) || `${e.title} on ${when}${e.locationName ? ` at ${e.locationName}` : ""}${e.city ? ` in ${e.city}, Ohio` : ""}.`,
+    title: `${e.title} — ${when}${e.city ? `, ${placeLabel(e)}` : ""}`,
+    description: stripHtml(e.description) || `${e.title} on ${when}${e.locationName ? ` at ${e.locationName}` : ""}${e.city ? ` in ${e.outsideCounty ? placeLabel(e) : `${e.city}, Ohio`}` : ""}.`,
     path: eventHref(e),
     image: e.imageUrl,
     noindex: !next,
@@ -70,7 +71,7 @@ export default async function EventPage({ params }: Props) {
   const recurrence = describeRecurrence(e.recurrence);
   const url = absoluteUrl(eventHref(e));
   const business = e.business && e.business.status === "PUBLISHED" && !e.business.deletedAt ? e.business : null;
-  const where = [e.locationName, e.address, e.city].filter(Boolean);
+  const where = [e.locationName, e.address, e.city && placeLabel(e)].filter(Boolean);
   const mapUrl = directionsUrl(e);
   const tagLabels = e.tags.map(eventTagLabel).filter((t): t is string => !!t);
   const vendorInfo = e.vendorInfo?.trim() || null;
@@ -115,7 +116,7 @@ export default async function EventPage({ params }: Props) {
                 <span className="text-slate-400"> · </span>{timeRange(next.occurrenceStart, next.occurrenceEnd, e.allDay)}
               </p>
               {(e.locationName || e.city) && (
-                <p className="mt-1 flex items-start gap-1.5 text-slate-600" data-testid="event-where"><MapPin className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden />{[e.locationName, e.city].filter(Boolean).join(", ")}</p>
+                <p className="mt-1 flex items-start gap-1.5 text-slate-600" data-testid="event-where"><MapPin className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden />{[e.locationName, e.city && placeLabel(e)].filter(Boolean).join(", ")}</p>
               )}
               {tagLabels.length > 0 && (
                 <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Event details">
@@ -185,7 +186,9 @@ export default async function EventPage({ params }: Props) {
                   <dd className="text-slate-700">
                     {e.locationName && <span className="block font-medium text-slate-900">{e.locationName}</span>}
                     {e.address && <span className="block">{e.address}</span>}
-                    {e.city && <span className="block">{communityHref(e.city) ? <Link href={communityHref(e.city)!} className="hover:text-brand-700 hover:underline">{e.city}</Link> : e.city}, OH</span>}
+                    {e.city && (e.outsideCounty
+                      ? <span className="block">{placeLabel(e)}</span>
+                      : <span className="block">{communityHref(e.city) ? <Link href={communityHref(e.city)!} className="hover:text-brand-700 hover:underline">{e.city}</Link> : e.city}, OH</span>)}
                     {mapUrl && <TrackedLink href={mapUrl} target="_blank" rel="noopener noreferrer" track={track("click_directions")} className="mt-1 inline-block font-semibold text-brand-700 hover:underline">View map &amp; directions</TrackedLink>}
                   </dd>
                 </div>
@@ -254,7 +257,7 @@ export default async function EventPage({ params }: Props) {
           location: {
             "@type": "Place",
             name: e.locationName || e.city || "Tuscarawas County, Ohio",
-            address: { "@type": "PostalAddress", streetAddress: e.address || undefined, addressLocality: e.city || undefined, addressRegion: "OH", addressCountry: "US" },
+            address: { "@type": "PostalAddress", streetAddress: e.address || undefined, addressLocality: e.city || undefined, addressRegion: e.outsideCounty ? e.state || undefined : "OH", addressCountry: "US" },
           },
           organizer: e.organizer || business ? { "@type": "Organization", name: e.organizer || business!.name, url: business ? absoluteUrl(`/business/${business.slug}/`) : undefined } : undefined,
           isAccessibleForFree: e.isFree,

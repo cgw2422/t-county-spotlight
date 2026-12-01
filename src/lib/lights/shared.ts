@@ -74,6 +74,11 @@ export type PublicDisplay = {
   radioFrequency: string | null; website: string | null; featured: boolean; loveCount: number;
   /** Structured schedule (null = hours not confirmed); `hours` above is the free-text note. */
   schedule: LightSchedule | null;
+  /** Outside Tuscarawas County: `community` is the real town and `state` its state. */
+  outsideCounty: boolean;
+  state: string | null;
+  /** How to show the town: "Dover", or "Canton, OH" outside the county. */
+  place: string;
 };
 
 /** The Christmas Lights season for navigation links: November 1 through January 10 (Eastern Time). */

@@ -29,8 +29,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { d } = await load((await params).slug);
   if (!d) return { title: "Display not found", robots: { index: false } };
   return buildMetadata({
-    title: `${d.name} – Christmas Lights in ${d.community}`,
-    description: truncate(`${CATEGORY_LABEL[d.category]} in ${d.community}. ${d.description}`, 200),
+    title: `${d.name} – Christmas Lights in ${d.place}`,
+    description: truncate(`${CATEGORY_LABEL[d.category]} in ${d.place}. ${d.description}`, 200),
     path: lightHref(d),
     image: d.photos[0] ? absoluteUrl(d.photos[0]) : absoluteUrl(`/lights/share-image.png?d=${encodeURIComponent(d.slug)}`),
   });
@@ -47,16 +47,16 @@ export default async function LightDisplayPage({ params }: { params: Promise<{ s
       <TrackView type="view_light_display" targetType="LIGHT_DISPLAY" targetId={d.id} />
       <JsonLd data={{
         "@context": "https://schema.org", "@type": "TouristAttraction", name: d.name, description: d.description, url,
-        address: { "@type": "PostalAddress", streetAddress: d.address, addressLocality: d.community, addressRegion: "OH", addressCountry: "US" },
+        address: { "@type": "PostalAddress", streetAddress: d.address, addressLocality: d.community, addressRegion: d.state ?? "OH", addressCountry: "US" },
         geo: { "@type": "GeoCoordinates", latitude: d.lat, longitude: d.lng }, isAccessibleForFree: d.admission !== "paid", ...(d.photos[0] ? { image: absoluteUrl(d.photos[0]) } : {}),
         ...(toHoursRows(d.schedule).length ? { openingHoursSpecification: openingHoursSpec(toHoursRows(d.schedule)) } : {}),
       }} />
       <div className="bg-gradient-to-b from-[#0b1f3a] to-[#122b52] text-white">
         <div className="container-page py-8 sm:py-10">
           <Breadcrumbs invert items={[{ label: "Christmas Lights", href: "/lights/" }, { label: truncate(d.name, 50) }]} />
-          <p className="mt-4 text-sm font-bold uppercase tracking-wide text-amber-300">{CATEGORY_EMOJI[d.category]} {CATEGORY_LABEL[d.category]} · {d.community}</p>
+          <p className="mt-4 text-sm font-bold uppercase tracking-wide text-amber-300">{CATEGORY_EMOJI[d.category]} {CATEGORY_LABEL[d.category]} · {d.place}</p>
           <h1 className="mt-1 font-display text-3xl font-bold text-balance sm:text-5xl">{d.name}</h1>
-          <p className="mt-2 text-slate-200">{d.address}</p>
+          <p className="mt-2 text-slate-200" data-testid="display-address">{d.address}, {d.place}</p>
           {d.featured && <span className="mt-3 inline-block rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-navy-900">Featured display</span>}
         </div>
       </div>
@@ -88,7 +88,7 @@ export default async function LightDisplayPage({ params }: { params: Promise<{ s
           {nearby.length > 0 && (
             <section className="card p-5">
               <h2 className="font-display text-lg font-bold text-navy-900">Nearby displays</h2>
-              <ul className="mt-3 space-y-2 text-sm">{nearby.map(({ x, km }) => <li key={x.id}><Link href={lightHref(x)} className="font-semibold text-brand-700 hover:underline">{x.name}</Link><span className="block text-xs text-slate-500">{x.community} · {(km * 0.621371).toFixed(1)} mi away</span></li>)}</ul>
+              <ul className="mt-3 space-y-2 text-sm">{nearby.map(({ x, km }) => <li key={x.id}><Link href={lightHref(x)} className="font-semibold text-brand-700 hover:underline">{x.name}</Link><span className="block text-xs text-slate-500">{x.place} · {(km * 0.621371).toFixed(1)} mi away</span></li>)}</ul>
             </section>
           )}
           <Link href={`/lights/report/?display=${encodeURIComponent(d.slug)}`} className="flex items-center gap-2 text-sm text-slate-600 underline" data-testid="report-link"><Flag className="h-4 w-4" /> Request a correction or removal</Link>

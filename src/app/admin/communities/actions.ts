@@ -2,7 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireStaff } from "@/lib/auth";
+import { requireAdmin, requireStaff } from "@/lib/auth";
+import { OUTSIDE_SECTIONS } from "@/lib/outside-county";
+import { getOutsideSettings, saveOutsideSettings } from "@/lib/outside-county-server";
 import { audit } from "@/lib/audit";
 import { sanitizePlain } from "@/lib/sanitize";
 import { focusFromForm } from "@/lib/cover";
@@ -42,4 +44,17 @@ export async function saveCommunityProfile(_: ActionState, fd: FormData): Promis
   revalidatePath("/admin/communities");
   revalidatePath(`/communities/${c.slug}`);
   return { ok: true, message: "Community page saved." };
+}
+
+/** Which sections accept "Outside of T County" listings (admins only; locked sections stay local). */
+export async function saveOutsideCountyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireAdmin();
+  const next = Object.fromEntries(OUTSIDE_SECTIONS.filter((s) => !s.locked).map((s) => [s.key, fd.get(`outside_${s.key}`) === "on"]));
+  await saveOutsideSettings(next);
+  const saved = await getOutsideSettings();
+  await audit(user.id, "communities.outside_county", "Setting", "outsideCounty", saved);
+  revalidatePath("/admin/communities");
+  revalidatePath("/lights", "layout");
+  revalidatePath("/events", "layout");
+  return { ok: true, message: "Saved." };
 }

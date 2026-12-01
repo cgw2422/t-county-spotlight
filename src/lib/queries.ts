@@ -39,6 +39,7 @@ const businessCardSelect = () => ({ ...businessCardBaseSelect, articles: spotlig
 const eventCardSelect = {
   id: true, slug: true, title: true, imageUrl: true, locationName: true, city: true, startAt: true, endAt: true,
   allDay: true, isSponsored: true, isFeatured: true, recurrence: true, isFree: true, price: true, organizer: true, address: true,
+  outsideCounty: true, state: true,
 } satisfies Prisma.EventSelect;
 
 /** Featured ids first (admin-picked), then fill with the default ordering. */

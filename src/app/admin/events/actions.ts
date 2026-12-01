@@ -11,6 +11,8 @@ import { VENDOR_INFO_MAX, parseEventTags } from "@/lib/events";
 import { sanitizePlain } from "@/lib/sanitize";
 import type { ActionState } from "@/components/ui/form-message";
 import { Prisma } from "@/generated/prisma/client";
+import { isCommunityError, readCommunity } from "@/lib/outside-county";
+import { outsideAllowed } from "@/lib/outside-county-server";
 import { getAll, isUniqueError, parseForm, uniqueSlug, zBool, zInt, zOpt, zReq, zSlugOpt, zUrlOpt } from "../_lib/form";
 
 const STATUSES = ["DRAFT", "PENDING", "PUBLISHED", "REJECTED", "UNPUBLISHED", "ARCHIVED"] as const;
@@ -65,10 +67,12 @@ export async function saveEvent(_: ActionState, fd: FormData): Promise<ActionSta
   const orgPick = getAll(fd, "organization")[0] ?? null;
   const organizationId = orgPick ? (await db.organization.findFirst({ where: { id: orgPick, deletedAt: null }, select: { id: true } }))?.id ?? null : null;
   if (orgPick && !organizationId) return { error: "That organization wasn't found." };
+  const place = readCommunity((k) => String(fd.get(k) ?? ""), { name: "city", required: false, allowOutside: (await outsideAllowed("events")) || !!existing?.outsideCounty, clean: (t) => sanitizePlain(t, 100) });
+  if (isCommunityError(place)) return { error: place.error };
   const data = {
     title: d.title, slug, description: d.description, imageUrl: d.imageUrl, startAt, endAt, allDay: d.allDay,
     recurrence: recurrence ?? Prisma.DbNull, locationName: d.locationName, address: d.address,
-    city: d.city === "__other" ? d.cityOther : d.city, organizer: d.organizer, ticketUrl: d.ticketUrl,
+    city: place?.community ?? null, outsideCounty: place?.outsideCounty ?? false, state: place?.state ?? null, organizer: d.organizer, ticketUrl: d.ticketUrl,
     isFree: d.isFree, price: d.isFree ? null : d.price, status: d.status, isFeatured: d.isFeatured, isSponsored: d.isSponsored,
     businessId, categoryId: d.categoryId, organizationId,
     tags: parseEventTags(fd.getAll("tags")),

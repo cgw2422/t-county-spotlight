@@ -244,6 +244,16 @@ async function main() {
       assert.equal(await S.geocodeAddress("1 Main St", "Dover"), null);
       geoReply = [];
       assert.equal(await S.geocodeAddress("nowhere", "Dover"), null);
+      // Outside the county: looked up in its own state, no distance limit (Pittsburgh, PA is fine).
+      let lastQ = "";
+      geo.removeAllListeners("request");
+      geo.on("request", (req, res) => { lastQ = new URL(req.url ?? "/", "http://x").searchParams.get("q") ?? ""; res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(geoReply)); });
+      geoReply = [{ lat: "40.4406", lon: "-79.9959" }];
+      assert.deepEqual(await S.geocodeAddress("1 Main St", "Pittsburgh", "PA"), { lat: 40.4406, lng: -79.9959 });
+      assert.match(lastQ, /Pittsburgh, Pennsylvania$/);
+      assert.equal(await S.geocodeAddress("1 Main St", "Dover"), null, "a county display found in Pennsylvania is still rejected");
+      await S.geocodeAddress("1 Main St", "Dover");
+      assert.match(lastQ, /Dover, Ohio$/);
     });
 
     await test("favorites: displays can be saved and appear on the Saved page; unpublished ones can't be saved", async () => {
@@ -268,6 +278,18 @@ async function main() {
       assert.equal(legacy.schedule, null);
       assert.equal(legacy.hours, "Nightly 5-10", "old free-text hours still shown");
       await db.lightDisplay.deleteMany({ where: { slug: { in: [PFX + "sched", PFX + "legacy"] } } });
+    });
+
+    await test("outside the county: real town and state kept, shown as 'Town, ST', on the same public map", async () => {
+      await mk("canton", { community: "Canton", outsideCounty: true, state: "OH" });
+      await mk("dover-de", { community: "Dover", outsideCounty: true, state: "DE" });
+      await mk("dover-oh", { community: "Dover" });
+      const list = (await S.publicDisplays(season)).filter((d) => d.slug.startsWith(PFX));
+      const canton = list.find((d) => d.slug === PFX + "canton")!;
+      assert.equal(canton.place, "Canton, OH"); assert.equal(canton.outsideCounty, true);
+      assert.equal(list.find((d) => d.slug === PFX + "dover-de")!.place, "Dover, DE");
+      assert.equal(list.find((d) => d.slug === PFX + "dover-oh")!.place, "Dover", "county displays keep their plain community");
+      await db.lightDisplay.deleteMany({ where: { slug: { in: [PFX + "canton", PFX + "dover-de", PFX + "dover-oh"] } } });
     });
 
     await test("slugs are unique and readable", async () => {

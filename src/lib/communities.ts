@@ -8,6 +8,7 @@ import { getUpcomingGarageSales } from "./garage-sales";
 import { activeSignupCounts, needCardSelect, openNeedWhere, openOpportunityWhere, opportunityCardSelect, orgCardSelect, pledgedTotals, publicOrgWhere } from "./gives/queries";
 import { getOpenings } from "./openings";
 import { COMMUNITIES } from "./my-t-county-shared";
+import { communityCity } from "@/lib/outside-county";
 import { communityBySlug } from "./communities-shared";
 
 export * from "./communities-shared";
@@ -45,7 +46,7 @@ export async function getCommunityPageData(name: string, now = new Date()) {
     events, stops, sales, businessCount, businesses, restaurantCount, restaurants, specials, openings,
     news, attractions, thingsArticles, churches, churchCount, nonprofits, nonprofitCount, opportunities, needs,
   ] = await Promise.all([
-    getUpcomingOccurrences({ from: now, to: eventsTo, where: { city } }),
+    getUpcomingOccurrences({ from: now, to: eventsTo, where: { city, outsideCounty: false } }),
     getPublicStops({ window: "upcoming", city: name, limit: 6, now }),
     getUpcomingGarageSales({ city: name, limit: 6, now }),
     db.business.count({ where: publicBusinessWhere({ city }) }),
@@ -111,7 +112,7 @@ export async function getCommunityCounts(now = new Date()): Promise<Map<string, 
     const slug = byName.get(key(city));
     if (slug) out.get(slug)![field] += n;
   };
-  for (const e of events) bump(e.city, "events");
+  for (const e of events) bump(communityCity(e), "events");
   for (const g of biz) bump(g.city, "businesses", g._count._all);
   for (const g of orgs) bump(g.city, "organizations", g._count._all);
   for (const g of arts) bump(g.city, "articles", g._count._all);

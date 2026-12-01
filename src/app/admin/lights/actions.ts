@@ -9,6 +9,7 @@ import { sanitizePlain } from "@/lib/sanitize";
 import type { ActionState } from "@/components/ui/form-message";
 import { archivePastSeasons, geocodeAddress, getLightsSettings, reactivateForSeason, reconcileLoveCounts, saveLightsSettings, uniqueLightSlug } from "@/lib/lights/server";
 import { ADMISSIONS, CATEGORIES, PERMISSION_STATUSES, STATUSES, publishBlocker } from "@/lib/lights/shared";
+import { isCommunityError, isStateCode, readCommunity } from "@/lib/outside-county";
 import { scheduleFromForm } from "@/lib/lights/schedule";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -21,7 +22,7 @@ const dateOrNull = (v: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test
 
 const displaySchema = z.object({
   name: z.string().trim().min(2, "Enter a name.").max(120),
-  category: z.enum(CATEGORIES), community: z.string().trim().min(2, "Enter the community.").max(80), address: z.string().trim().min(3, "Enter the address.").max(200),
+  category: z.enum(CATEGORIES), address: z.string().trim().min(3, "Enter the address.").max(200),
   description: z.string().trim().min(1, "Enter a description.").max(4000), hours: z.string().max(120), admission: z.enum(ADMISSIONS), admissionDetails: z.string().max(200),
   radioFrequency: z.string().max(40), website: z.string().max(500), permissionStatus: z.enum(PERMISSION_STATUSES), adminNotes: z.string().max(4000),
   season: z.coerce.number().int().min(2000).max(2200),
@@ -33,22 +34,26 @@ export async function saveDisplayAction(_: ActionState, fd: FormData): Promise<A
   const id = String(fd.get("id") ?? "") || null;
   const get = (k: string) => String(fd.get(k) ?? "");
   const p = displaySchema.safeParse({
-    name: get("name"), category: get("category"), community: get("community"), address: get("address"), description: get("description"), hours: get("hours"),
+    name: get("name"), category: get("category"), address: get("address"), description: get("description"), hours: get("hours"),
     admission: get("admission") || "free", admissionDetails: get("admissionDetails"), radioFrequency: get("radioFrequency"), website: get("website"),
     permissionStatus: get("permissionStatus") || "unverified", adminNotes: get("adminNotes"), season: get("season"),
   });
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Check the form." };
-  const v = p.data;
+  // Admins can always place a display in a T County community or "Outside of T County" (real town + state).
+  const place = readCommunity(get, { allowOutside: true, clean: (t) => sanitizePlain(t, 80) });
+  if (!place || isCommunityError(place)) return { error: place?.error ?? "Choose the community." };
+  const v = { ...p.data, community: place.community };
   let photos: string[] = [];
   try { photos = (JSON.parse(get("photos") || "[]") as { url: string }[]).map((x) => httpUrl(String(x.url ?? ""))).filter((x): x is string => !!x).slice(0, 20); } catch { return { error: "Couldn't read the photos." }; }
-  let lat = coord(fd.get("latitude"), 38, 43), lng = coord(fd.get("longitude"), -85.5, -80);
+  // Any US location: displays outside the county have no distance limit.
+  let lat = coord(fd.get("latitude"), 18, 72), lng = coord(fd.get("longitude"), -180, -65);
   const pinManual = fd.get("pinManual") === "1";
   const prev = id ? await db.lightDisplay.findUnique({ where: { id } }) : null;
   if (id && !prev) return { error: "Display not found." };
-  const addressChanged = !prev || prev.address !== v.address || prev.community !== v.community;
+  const addressChanged = !prev || prev.address !== v.address || prev.community !== v.community || (prev.state ?? null) !== place.state;
   let note = "";
   if ((lat == null || lng == null || (addressChanged && !pinManual && !prev?.pinManual)) && fd.get("geocode") !== "0") {
-    const g = await geocodeAddress(v.address, v.community);
+    const g = await geocodeAddress(v.address, v.community, place.state);
     if (g) { lat = g.lat; lng = g.lng; } else if (lat == null) note = " The address couldn't be found on the map: place the pin by hand before publishing.";
   }
   const start = dateOrNull(fd.get("startDate")), end = dateOrNull(fd.get("endDate"));
@@ -56,7 +61,7 @@ export async function saveDisplayAction(_: ActionState, fd: FormData): Promise<A
   const sched = scheduleFromForm(get("schedule"), (t) => sanitizePlain(t, 120));
   if (sched.error) return { error: sched.error };
   const data = {
-    name: sanitizePlain(v.name, 120), category: v.category, community: sanitizePlain(v.community, 80), address: sanitizePlain(v.address, 200),
+    name: sanitizePlain(v.name, 120), category: v.category, community: sanitizePlain(v.community, 80), outsideCounty: place.outsideCounty, state: place.state, address: sanitizePlain(v.address, 200),
     description: sanitizePlain(v.description, 4000), hours: sanitizePlain(v.hours, 120) || null, schedule: sched.schedule ?? Prisma.DbNull, admission: v.admission, admissionDetails: sanitizePlain(v.admissionDetails, 200) || null,
     radioFrequency: sanitizePlain(v.radioFrequency, 40) || null, website: httpUrl(v.website), permissionStatus: v.permissionStatus, adminNotes: sanitizePlain(v.adminNotes, 4000) || null,
     season: v.season, photos, latitude: lat, longitude: lng, pinManual: pinManual || (prev?.pinManual ?? false), startDate: start, endDate: end, featured: fd.get("featured") === "on",
@@ -82,9 +87,9 @@ export async function saveDisplayAction(_: ActionState, fd: FormData): Promise<A
 }
 
 /** Look up the pin for an address (button in the editor). */
-export async function geocodeAction(address: string, community: string): Promise<{ lat: number; lng: number } | null> {
+export async function geocodeAction(address: string, community: string, state?: string | null): Promise<{ lat: number; lng: number } | null> {
   await requireAdmin();
-  return geocodeAddress(String(address).slice(0, 200), String(community).slice(0, 80));
+  return geocodeAddress(String(address).slice(0, 200), String(community).slice(0, 80), isStateCode(state) ? state : null);
 }
 
 /** Publish / reject / hide / archive / back to review — one or many. Publishing checks the permission rules. */

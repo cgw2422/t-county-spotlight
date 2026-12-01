@@ -485,6 +485,9 @@ model Event {
   locationName    String?
   address         String?
   city            String?
+  /// Outside Tuscarawas County (only when Events accept outside listings; see src/lib/outside-county.ts)
+  outsideCounty   Boolean        @default(false)
+  state           String?
   organizer       String?
   businessId      String?
   business        Business?      @relation(fields: [businessId], references: [id], onDelete: SetNull)
@@ -2038,7 +2041,11 @@ model LightDisplay {
   /// residential | neighborhood | business | community | music_show | drive_through
   category         String
   /// Community (TUSCARAWAS_CITIES value or another local place name)
+  /// Town or city the display is in (a Tuscarawas County community, or the real town when outsideCounty is set)
   community        String
+  /// Listed under "Outside of T County" (src/lib/outside-county.ts); `state` holds its state (e.g. "OH")
+  outsideCounty    Boolean  @default(false)
+  state            String?
   address          String
   latitude         Float?
   longitude        Float?

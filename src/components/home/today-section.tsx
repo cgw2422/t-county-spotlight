@@ -15,7 +15,7 @@ export async function getTodayItems({ limit, featuredIds, community = null }: { 
   const take = Math.max(1, limit || 4);
   // With a chosen community: its events first, countywide events still shown (sort, not filter).
   const items = await getUpcomingOccurrences({ from: now, to, limit: community ? undefined : take, featuredIds });
-  const groups = community && items.length ? splitByCommunity(items, (e) => e.city, community, take) : null;
+  const groups = community && items.length ? splitByCommunity(items, (e) => ("outsideCounty" in e && e.outsideCounty ? null : e.city), community, take) : null;
   return { items: groups ? [...groups.local, ...groups.rest] : items, groups };
 }
 export type TodayItems = Awaited<ReturnType<typeof getTodayItems>>;

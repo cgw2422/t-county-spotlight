@@ -3,7 +3,8 @@ import { Card } from "@/components/admin/page-header";
 import { Checkbox, FormGrid, SelectField, TextField } from "@/components/admin/form-field";
 import { MediaField } from "@/components/admin/media-picker";
 import { SearchSelect } from "@/components/admin/search-select";
-import { CitySelect } from "@/components/admin/city-select";
+import { CommunityField } from "@/components/public/community-field";
+import { outsideAllowed } from "@/lib/outside-county-server";
 import { RichTextEditor } from "@/components/editor/rich-text-editor";
 import { EventDetailsFields } from "@/components/events/event-details-fields";
 import type { Recurrence } from "@/lib/events";
@@ -18,7 +19,7 @@ export const EVENT_STATUS_OPTIONS = [
 
 type PickItem = { id: string; label: string; sub?: string | null };
 
-export function EventForm({ e, categories, business, organization, defaults }: {
+export async function EventForm({ e, categories, business, organization, defaults }: {
   e: Event | null; categories: { id: string; name: string }[]; business?: PickItem | null; organization?: PickItem | null;
   /** Prefill for new events (e.g. "Add event for this organization"). */
   defaults?: { organizer?: string | null; locationName?: string | null; address?: string | null; city?: string | null };
@@ -56,7 +57,9 @@ export function EventForm({ e, categories, business, organization, defaults }: {
           <FormGrid>
             <TextField name="locationName" label="Venue" defaultValue={e?.locationName ?? defaults?.locationName ?? ""} placeholder="Tuscora Park" />
             <TextField name="address" label="Address" defaultValue={e?.address ?? defaults?.address ?? ""} />
-            <CitySelect defaultValue={e ? e.city : defaults?.city} />
+            {/* "Outside of T County" is offered while Events accept outside listings (Admin → Community pages). */}
+            <CommunityField name="city" label="City" required={false} allowOutside={await outsideAllowed("events")}
+              defaultValue={{ community: e ? e.city : defaults?.city, outsideCounty: e?.outsideCounty, state: e?.state }} />
             <TextField name="organizer" label="Organizer" defaultValue={e?.organizer ?? defaults?.organizer ?? ""} />
           </FormGrid>
         </Card>

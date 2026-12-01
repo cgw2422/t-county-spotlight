@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/public/page-header";
 import { buildMetadata } from "@/components/public/seo";
 import { nyDateKey } from "@/components/public/dates";
 import { EventSubmitForm } from "./form";
+import { outsideAllowed } from "@/lib/outside-county-server";
 import { getUserOrganizations } from "@/lib/gives/access";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,7 @@ export default async function SubmitEventPage() {
           <EventSubmitForm
             categories={categories}
             cities={TUSCARAWAS_CITIES}
+            allowOutside={await outsideAllowed("events")}
             businesses={businesses.map((b) => ({ id: b.id, name: b.name }))}
             organizations={organizations.map((o) => ({ id: o.id, name: o.name }))}
             signedInEmail={user?.email ?? null}

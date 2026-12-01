@@ -264,7 +264,7 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 }
 /* A few brand-neutral accents: eyebrows and the Christmas Lights nav link in Christmas red, a red-gold-green
    rule under the header. Explicit color utilities still win (:where keeps specificity low). */
-:where([data-festive-fx~="accentColors"]) .eyebrow { color: var(--festive-red); }
+:where([data-festive-fx~="accentColors"]) .eyebrow:not([class*="text-"]) { color: var(--festive-red); } /* eyebrows with their own color (e.g. on dark heroes) keep it */
 :where([data-festive-fx~="accentColors"]) .festive-header { border-bottom-color: transparent; box-shadow: 0 1px 0 0 rgb(226 232 240 / 0.8); }
 :where([data-festive-fx~="accentColors"]) .festive-header::after {
   content: ""; position: absolute; inset: auto 0 -1px 0; height: 2px; pointer-events: none;

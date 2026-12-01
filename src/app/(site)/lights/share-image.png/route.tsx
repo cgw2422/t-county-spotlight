@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   ];
   const colors = ["#ef4444", "#22c55e", "#facc15", "#3b82f6", "#f97316"];
   const title = d ? d.name : s.title;
-  const sub = d ? `${CATEGORY_LABEL[d.category]} · ${d.community}` : `${s.season} map of light displays · plan a driving tour · vote for favorites`;
+  const sub = d ? `${CATEGORY_LABEL[d.category]} · ${d.place}` : `${s.season} map of light displays · plan a driving tour · vote for favorites`;
   const logoH = 74;
   return new ImageResponse(
     (
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
           {Array.from({ length: 22 }, (_, i) => <div key={i} style={{ width: 16, height: 26, borderRadius: "0 0 10px 10px", background: colors[i % 5], boxShadow: `0 0 18px ${colors[i % 5]}` }} />)}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 28, color: "#fcd34d", letterSpacing: 4, textTransform: "uppercase" }}>{d ? "T County Christmas Lights" : "Tuscarawas County, Ohio"}</div>
+          <div style={{ display: "flex", fontSize: 28, color: "#fcd34d", letterSpacing: 4, textTransform: "uppercase" }}>{d ? "T County Christmas Lights" : "Tuscarawas County & surrounding areas"}</div>
           <div style={{ display: "flex", marginTop: 16, fontFamily: "Montserrat", fontSize: title.length > 40 ? 60 : 80, lineHeight: 1.05, letterSpacing: -1 }}>{title}</div>
           <div style={{ display: "flex", marginTop: 20, fontSize: 32, color: "#e2e8f0" }}>{sub}</div>
         </div>

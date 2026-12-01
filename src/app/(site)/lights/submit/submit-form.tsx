@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { FormMessage, type ActionState } from "@/components/ui/form-message";
@@ -7,13 +7,14 @@ import { ResidentPhotoField } from "@/components/public/resident-photo-field";
 import { ADMISSIONS, ADMISSION_LABEL, CATEGORIES, CATEGORY_EMOJI, CATEGORY_LABEL, RELATIONSHIPS, RELATIONSHIP_LABEL } from "@/lib/lights/shared";
 import { submitLightDisplay } from "../actions";
 import { LightHoursEditor } from "@/components/lights/hours-editor";
+import { CommunityField } from "@/components/public/community-field";
 
 function Err({ state, name }: { state: ActionState; name: string }) {
   const m = state?.fieldErrors?.[name];
   return m ? <p id={`${name}-err`} className="mt-1 text-sm text-red-600">{m}</p> : null;
 }
 
-export function LightSubmitForm({ communities, stamp, season }: { communities: string[]; stamp: { t: string; sig: string }; season: number }) {
+export function LightSubmitForm({ allowOutside, stamp, season }: { allowOutside: boolean; stamp: { t: string; sig: string }; season: number }) {
   const [state, action, pending] = useActionState(submitLightDisplay, null);
   const [relationship, setRelationship] = useState("");
   const [category, setCategory] = useState("");
@@ -31,7 +32,7 @@ export function LightSubmitForm({ communities, stamp, season }: { communities: s
   }
   const label = "label";
   return (
-    <form action={action} className="card space-y-5 p-5 sm:p-8" noValidate data-testid="lights-submit-form">
+    <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} className="card space-y-5 p-5 sm:p-8" noValidate data-testid="lights-submit-form">
       <input type="hidden" name="t" value={stamp.t} /><input type="hidden" name="sig" value={stamp.sig} />
       <div className="hidden" aria-hidden><label>Website <input name="website_url" tabIndex={-1} autoComplete="off" /></label></div>
       <fieldset>
@@ -55,18 +56,12 @@ export function LightSubmitForm({ communities, stamp, season }: { communities: s
         <p className="help">Please don’t use a family’s name. Describe the display instead.</p>
         <Err state={state} name="name" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={label} htmlFor="address">Street address <span className="text-red-600">*</span></label>
-          <input id="address" name="address" className="input" required maxLength={200} autoComplete="street-address" {...inv("address")} />
-          <Err state={state} name="address" />
-        </div>
-        <div>
-          <label className={label} htmlFor="community">Community <span className="text-red-600">*</span></label>
-          <input id="community" name="community" className="input" required list="lights-communities" maxLength={80} placeholder="Dover, New Philadelphia…" {...inv("community")} />
-          <datalist id="lights-communities">{communities.map((c) => <option key={c} value={c} />)}</datalist>
-          <Err state={state} name="community" />
-        </div>
+      <CommunityField allowOutside={allowOutside} errors={state?.fieldErrors ?? {}} />
+      <div>
+        <label className={label} htmlFor="address">Street address <span className="text-red-600">*</span></label>
+        <input id="address" name="address" className="input" required maxLength={200} autoComplete="street-address" {...inv("address")} />
+        <p className="help">Used to place the display on the map.{allowOutside ? " Outside Tuscarawas County? Choose “Outside of T County” above." : ""}</p>
+        <Err state={state} name="address" />
       </div>
       <fieldset>
         <legend className={label}>Display type <span className="text-red-600">*</span></legend>

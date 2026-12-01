@@ -4,6 +4,10 @@ import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { CATEGORIES, isOneOf, seasonFor, type PublicDisplay } from "./shared";
+import { placeLabel, stateName } from "@/lib/outside-county";
+
+export const LIGHTS_INTRO = "Find the brightest Christmas light displays in Tuscarawas County and surrounding areas: homes, neighborhoods, businesses, drive-throughs and music shows. Plan a tour, save your favorites and vote for the best.";
+const LEGACY_LIGHTS_INTRO = "Find the brightest Christmas light displays across Tuscarawas County: homes, neighborhoods, businesses, drive-throughs and music shows. Plan a tour, save your favorites and vote for the best.";
 import { parseSchedule } from "./schedule";
 
 // ───────────── settings (Setting "lightsGuide") ─────────────
@@ -21,7 +25,7 @@ const KEY = "lightsGuide";
 export const defaultLightsSettings = (): LightsSettings => ({
   season: seasonFor(),
   title: "T County Christmas Lights",
-  intro: "Find the brightest Christmas light displays across Tuscarawas County: homes, neighborhoods, businesses, drive-throughs and music shows. Plan a tour, save your favorites and vote for the best.",
+  intro: LIGHTS_INTRO,
   submissionsOpen: true,
 });
 
@@ -32,7 +36,8 @@ export async function getLightsSettings(): Promise<LightsSettings> {
   return {
     season: Number.isInteger(v.season) && v.season! > 2000 && v.season! < 2200 ? v.season! : d.season,
     title: typeof v.title === "string" && v.title.trim() ? v.title : d.title,
-    intro: typeof v.intro === "string" ? v.intro : d.intro,
+    // The original default intro (saved with older settings) becomes the current default.
+    intro: typeof v.intro === "string" && v.intro !== LEGACY_LIGHTS_INTRO ? v.intro : d.intro,
     submissionsOpen: typeof v.submissionsOpen === "boolean" ? v.submissionsOpen : d.submissionsOpen,
   };
 }
@@ -50,7 +55,7 @@ export const publicDisplayWhere = (season: number, extra: Prisma.LightDisplayWhe
 });
 
 const publicSelect = {
-  id: true, slug: true, name: true, category: true, community: true, address: true, latitude: true, longitude: true, description: true, photos: true,
+  id: true, slug: true, name: true, category: true, community: true, outsideCounty: true, state: true, address: true, latitude: true, longitude: true, description: true, photos: true,
   hours: true, schedule: true, startDate: true, endDate: true, admission: true, admissionDetails: true, radioFrequency: true, website: true, featured: true, loveCount: true,
 } satisfies Prisma.LightDisplaySelect;
 
@@ -62,6 +67,7 @@ export function toPublicDisplay(d: PublicRow): PublicDisplay {
     endDate: d.endDate?.toISOString() ?? null, admission: d.admission === "paid" || d.admission === "donation" ? d.admission : "free",
     admissionDetails: d.admissionDetails, radioFrequency: d.radioFrequency, website: d.website, featured: d.featured, loveCount: d.loveCount,
     schedule: parseSchedule(d.schedule),
+    outsideCounty: d.outsideCounty, state: d.state, place: placeLabel(d),
   };
 }
 
@@ -92,9 +98,14 @@ export async function uniqueLightSlug(name: string, community: string, exceptId?
  * per save, identified by our app name, as its usage policy asks). Limited to Ohio. Returns null when not found;
  * the admin can always place the pin by hand. GEOCODER_URL overrides the service (tests).
  */
-export async function geocodeAddress(address: string, community: string): Promise<{ lat: number; lng: number } | null> {
+/**
+ * Address → map pin. Tuscarawas County displays are looked up in Ohio (results outside Ohio are ignored); displays
+ * outside the county are looked up in their own state with no distance limit.
+ */
+export async function geocodeAddress(address: string, community: string, state?: string | null): Promise<{ lat: number; lng: number } | null> {
   const base = process.env.GEOCODER_URL || "https://nominatim.openstreetmap.org/search";
-  const q = new URLSearchParams({ q: `${address}, ${community}, Ohio`, format: "jsonv2", limit: "1", countrycodes: "us" });
+  const outside = !!state;
+  const q = new URLSearchParams({ q: `${address}, ${community}, ${outside ? stateName(state) : "Ohio"}`, format: "jsonv2", limit: "1", countrycodes: "us" });
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 10_000);
@@ -103,8 +114,10 @@ export async function geocodeAddress(address: string, community: string): Promis
     const rows = (await res.json()) as { lat?: string; lon?: string }[];
     const r = rows?.[0];
     const lat = Number(r?.lat), lng = Number(r?.lon);
-    // Sanity: Ohio's bounding box.
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 38.3 || lat > 42.4 || lng < -84.9 || lng > -80.5) return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    // Sanity: Ohio's bounding box for county displays; anywhere in the US (incl. Alaska and Hawaii) otherwise.
+    if (!outside && (lat < 38.3 || lat > 42.4 || lng < -84.9 || lng > -80.5)) return null;
+    if (outside && (lat < 18 || lat > 72 || lng < -180 || lng > -65)) return null;
     return { lat, lng };
   } catch {
     return null;

@@ -16,6 +16,7 @@ import {
   type LatLng, type PublicDisplay,
 } from "@/lib/lights/shared";
 import type { MapPoint } from "./map";
+import { OUTSIDE_COUNTY, OUTSIDE_COUNTY_LABEL } from "@/lib/outside-county";
 import { LightSchedulePanel, LightStatusBadge, useNyClock } from "./schedule-view";
 import { momentFromLocal, operatingTonight, scheduleIsEmpty, scheduledAt, type NyMoment } from "@/lib/lights/schedule";
 
@@ -144,7 +145,7 @@ function DisplayCard({ d, at, selected, inTour, onTour, onSelect, onShowMap }: {
           {d.featured && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-navy-900"><Sparkles className="h-3 w-3" /> Featured</span>}
         </Link>
         <div className="min-w-0 flex-1 p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-red-700">{CATEGORY_EMOJI[d.category]} {CATEGORY_SHORT[d.category]} · {d.community}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-red-700">{CATEGORY_EMOJI[d.category]} {CATEGORY_SHORT[d.category]} · <span data-testid="light-place">{d.place}</span></p>
           <h3 className="mt-1 font-display text-lg font-bold leading-snug text-navy-900"><Link href={lightHref(d)} className="hover:underline">{d.name}</Link></h3>
           <p className="mt-1 text-sm text-slate-600">{d.address}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
@@ -235,10 +236,12 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
     const known = new Map(displays.map((d) => [d.id, timeOk(d)]));
     const list = displays.filter((d) =>
       known.get(d.id) !== false && (!confirmedOnly || known.get(d.id) === true) &&
-      (!community || d.community === community) && (!category || d.category === category)
+      // "Outside of T County" matches every display outside the county; a community matches only county displays
+      // (so "Dover, DE" never shows up under Dover).
+      (!community || (community === OUTSIDE_COUNTY ? d.outsideCounty : !d.outsideCounty && d.community === community)) && (!category || d.category === category)
       && (!admission || (admission === "free" ? d.admission !== "paid" : d.admission === "paid"))
       && (!favOnly || favIds.has(d.id))
-      && (!t || `${d.name} ${d.community} ${d.address} ${d.description}`.toLowerCase().includes(t)));
+      && (!t || `${d.name} ${d.place} ${d.address} ${d.description}`.toLowerCase().includes(t)));
     const cmp: Record<typeof sort, (a: PublicDisplay, b: PublicDisplay) => number> = {
       featured: (a, b) => Number(b.featured) - Number(a.featured) || b.loveCount - a.loveCount || a.name.localeCompare(b.name),
       loved: (a, b) => b.loveCount - a.loveCount || a.name.localeCompare(b.name),
@@ -329,7 +332,7 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
               <li key={d.id} className="w-64 shrink-0 snap-start">
                 <Link href={lightHref(d)} className="card flex h-full items-center gap-3 p-3 hover:shadow-md">
                   <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-lg font-bold", i === 0 ? "bg-amber-400 text-navy-900" : "bg-slate-100 text-navy-900")}>{i + 1}</span>
-                  <span className="min-w-0"><span className="block truncate font-semibold text-navy-900">{d.name}</span><span className="flex items-center gap-1 text-xs text-slate-500"><Heart className="h-3 w-3 fill-red-500 text-red-500" /> {d.loveCount} · {d.community}</span></span>
+                  <span className="min-w-0"><span className="block truncate font-semibold text-navy-900">{d.name}</span><span className="flex items-center gap-1 text-xs text-slate-500"><Heart className="h-3 w-3 fill-red-500 text-red-500" /> {d.loveCount} · {d.place}</span></span>
                 </Link>
               </li>
             ))}
@@ -359,6 +362,7 @@ export function LightsGuide({ displays, season, siteUrl, communities, initialTou
           {when === "at" && <input type="datetime-local" aria-label="Date and time" value={atLocal} onChange={(e) => setAtLocal(e.target.value)} className={select_} data-testid="filter-at" />}
           <select aria-label="Community" value={community} onChange={(e) => setCommunity(e.target.value)} className={select_} data-testid="filter-community">
             <option value="">All communities</option>{communities.map((c) => <option key={c}>{c}</option>)}
+            {displays.some((d) => d.outsideCounty) && <option value={OUTSIDE_COUNTY}>{OUTSIDE_COUNTY_LABEL}</option>}
           </select>
           <select aria-label="Display type" value={category} onChange={(e) => setCategory(e.target.value)} className={select_} data-testid="filter-category">
             <option value="">All display types</option>{CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_EMOJI[c]} {CATEGORY_LABEL[c]}</option>)}

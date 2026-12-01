@@ -4,15 +4,19 @@ import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import { COMMUNITIES, getCommunityCounts, hasCommunityContent } from "@/lib/communities";
-import { PageHeader } from "@/components/admin/page-header";
+import { Card, PageHeader } from "@/components/admin/page-header";
+import { ActionForm, Submit } from "@/components/admin/action-form";
+import { OUTSIDE_COUNTY_LABEL, OUTSIDE_SECTIONS } from "@/lib/outside-county";
+import { getOutsideSettings } from "@/lib/outside-county-server";
+import { saveOutsideCountyAction } from "./actions";
 import { DataTable } from "@/components/admin/data-table";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Community pages" };
 
 export default async function AdminCommunitiesPage() {
-  await requireStaff();
-  const [profiles, counts] = await Promise.all([db.communityProfile.findMany(), getCommunityCounts()]);
+  const user = await requireStaff();
+  const [profiles, counts, outside] = await Promise.all([db.communityProfile.findMany(), getCommunityCounts(), getOutsideSettings()]);
   const bySlug = new Map(profiles.map((p) => [p.slug, p]));
   const rows = COMMUNITIES.map((c) => ({ ...c, profile: bySlug.get(c.slug) ?? null, counts: counts.get(c.slug)! }));
   return (
@@ -67,6 +71,22 @@ export default async function AdminCommunitiesPage() {
         />
       </div>
       <p className="mt-4 flex items-center gap-1.5 text-sm text-slate-600"><MapPin className="h-4 w-4" aria-hidden /> Tag articles to a community with the “Community” field in the article editor.</p>
+      <Card title={OUTSIDE_COUNTY_LABEL} className="mt-6"
+        description="Places just beyond Tuscarawas County can be listed in the sections you choose. They always show their real town and state (like “Canton, OH”), appear last in community lists, never on a community page or in My T County, and have no page of their own.">
+        <ActionForm action={saveOutsideCountyAction} className="space-y-3" id="outside-county-settings">
+          <ul className="space-y-2">
+            {OUTSIDE_SECTIONS.map((sec) => (
+              <li key={sec.key}>
+                <label className={`flex items-start gap-3 text-sm ${sec.locked ? "text-slate-500" : "text-slate-700"}`}>
+                  <input type="checkbox" name={`outside_${sec.key}`} defaultChecked={outside[sec.key]} disabled={sec.locked || user.role !== "ADMIN"} className="mt-0.5 h-5 w-5 accent-brand-600" data-testid={`outside-${sec.key}`} />
+                  <span><span className="font-semibold text-slate-900">{sec.label}</span>{sec.locked && <span className="badge-gray ml-2">Local only</span>}<span className="block">{sec.help}</span></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {user.role === "ADMIN" ? <Submit className="btn-primary btn-sm">Save</Submit> : <p className="text-sm text-slate-500">Only administrators can change this.</p>}
+        </ActionForm>
+      </Card>
     </>
   );
 }

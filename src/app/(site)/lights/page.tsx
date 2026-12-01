@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getLightsSettings();
   return buildMetadata({
-    title: `${s.title} ${s.season}: Map, Tours & Favorites`,
-    description: "Find Christmas light displays across Tuscarawas County on a map: homes, neighborhoods, drive-throughs and music shows. Plan a driving tour, save favorites and vote for the best.",
+    title: `${s.title} ${s.season}: Tuscarawas County & Surrounding Areas`,
+    description: "Find Christmas light displays in Tuscarawas County and surrounding areas on a map: homes, neighborhoods, drive-throughs and music shows. Plan a driving tour, save favorites and vote for the best.",
     path: "/lights/",
     image: absoluteUrl("/lights/share-image.png"),
   });
@@ -30,7 +30,8 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
   const displays = await publicDisplays(settings.season);
   const tourParam = typeof sp.tour === "string" ? sp.tour : "";
   const initialTour = tourParam.split(",").map((s) => s.trim()).filter((s) => /^[a-z0-9-]{1,90}$/.test(s)).slice(0, 40);
-  const communities = [...new Set(displays.map((d) => d.community))].sort();
+  // T County communities in the filter (alphabetical); displays outside the county are one "Outside of T County" choice, listed last.
+  const communities = [...new Set(displays.filter((d) => !d.outsideCounty).map((d) => d.community))].sort();
   const site = absoluteUrl("/").replace(/\/$/, "");
 
   return (
@@ -43,7 +44,7 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
       <section className="relative overflow-hidden bg-gradient-to-b from-[#0b1f3a] via-[#122b52] to-[#7a0f1d] text-white">
         <ChristmasLightStrand count={40} testid="lights-strand" />
         <div className="container-page relative py-12 sm:py-16">
-          <p className="eyebrow text-amber-300">{settings.season} season · Tuscarawas County</p>
+          <p className="eyebrow text-amber-300">{settings.season} season · Tuscarawas County &amp; surrounding areas</p>
           <h1 className="mt-2 font-display text-4xl font-bold text-balance sm:text-6xl">{settings.title}</h1>
           <p className="mt-4 max-w-2xl text-lg text-slate-100">{settings.intro}</p>
           <div className="mt-8"><ChristmasCountdown /></div>
@@ -77,7 +78,7 @@ export default async function LightsPage({ searchParams }: { searchParams: Promi
         </section>
         <ResourceSponsors resource="christmas-lights" className="mt-10" />
       </div>
-      <ResourceNewsletter source="lights" title="Don't Miss the Best Christmas Lights!" subtitle="Get updates when new light displays are added to the map, plus holiday events happening around Tuscarawas County. Free, and you can unsubscribe anytime." />
+      <ResourceNewsletter source="lights" title="Don't Miss the Best Christmas Lights!" subtitle="Get updates when new light displays are added to the map, plus holiday events happening around Tuscarawas County and nearby. Free, and you can unsubscribe anytime." />
     </>
   );
 }

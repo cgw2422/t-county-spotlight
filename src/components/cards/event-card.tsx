@@ -4,12 +4,15 @@ import { SmartImage } from "@/components/ui/smart-image";
 import { ImagePlaceholder } from "@/components/ui/placeholder";
 import { eventHref } from "@/lib/links";
 import { formatDate, formatTime } from "@/lib/utils";
+import { placeLabel } from "@/lib/outside-county";
 import { admissionLabel, directionsUrl } from "@/lib/events";
 
 export type EventCardData = {
   id: string; slug: string; title: string; imageUrl?: string | null; locationName?: string | null; city?: string | null;
   occurrenceStart: Date; occurrenceEnd?: Date | null; allDay?: boolean; isSponsored?: boolean; recurrence?: unknown; isFree?: boolean;
   price?: string | null; organizer?: string | null; address?: string | null;
+  /** Outside Tuscarawas County: shown as "Town, ST". */
+  outsideCounty?: boolean | null; state?: string | null;
 };
 
 /** Compact fixed-size month/day badge (48×52). Never stretches with the text beside it (self-start, shrink-0). */
@@ -54,7 +57,7 @@ export function EventCard({ e, layout = "card" }: { e: EventCardData; layout?: "
             <Link href={href} className="after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none">{e.title}</Link>
           </h3>
           <p className="text-sm text-slate-600">{formatDate(e.occurrenceStart, { weekday: "short", month: "short", day: "numeric" })} · {time}</p>
-          {(e.locationName || e.city) && <p className="truncate text-sm text-slate-500">{[e.locationName, e.city].filter(Boolean).join(", ")}</p>}
+          {(e.locationName || e.city) && <p className="truncate text-sm text-slate-500">{[e.locationName, e.city && placeLabel(e)].filter(Boolean).join(", ")}</p>}
           {(admission || e.organizer || directions) && (
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
               {admission && <span className={e.isFree ? "badge-green" : "font-medium text-slate-700"}>{admission}</span>}
@@ -82,7 +85,7 @@ export function EventCard({ e, layout = "card" }: { e: EventCardData; layout?: "
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 font-semibold leading-snug text-navy-900 [overflow-wrap:anywhere] group-hover:text-brand-700" data-testid="event-title">{e.title}</h3>
           <p className="mt-0.5 text-sm text-slate-600">{formatDate(e.occurrenceStart, { weekday: "short", month: "short", day: "numeric" })} · {time}</p>
-          {(e.locationName || e.city) && <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate-500"><MapPin className="h-3.5 w-3.5 shrink-0" />{[e.locationName, e.city].filter(Boolean).join(", ")}</p>}
+          {(e.locationName || e.city) && <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate-500"><MapPin className="h-3.5 w-3.5 shrink-0" />{[e.locationName, e.city && placeLabel(e)].filter(Boolean).join(", ")}</p>}
           {(admission || !!e.recurrence) && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               {admission && <span className={e.isFree ? "badge-green" : "font-medium text-slate-700"}>{admission}</span>}

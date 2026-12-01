@@ -115,7 +115,7 @@ export async function getPicks(interests: string[], communities: (string | null)
     .filter((m): m is { label: string; where: Prisma.EventWhereInput } => !!m.where);
   if (!matchers.length) return [];
   const now = new Date();
-  const lists = await Promise.all(matchers.map((m) => getUpcomingOccurrences({ from: now, to: new Date(now.getTime() + 14 * 86400_000), where: m.where, limit: 30 })));
+  const lists = await Promise.all(matchers.map((m) => getUpcomingOccurrences({ from: now, to: new Date(now.getTime() + 14 * 86400_000), where: { AND: [m.where, { outsideCounty: false }] }, limit: 30 })));
   const seen = new Map<string, Pick>();
   lists.forEach((list, i) => {
     for (const e of list) {

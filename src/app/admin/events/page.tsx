@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { ActionButton } from "@/components/admin/action-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { pageParams, spGet, type SP } from "../_lib/list";
+import { OUTSIDE_COUNTY, OUTSIDE_COUNTY_LABEL, placeLabel } from "@/lib/outside-county";
 import { setEventStatus, toggleEventFlag } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,11 +31,12 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     { key: "archived", label: "Archived", where: { status: "ARCHIVED", deletedAt: null }, order: { startAt: "desc" } },
   ];
   const tab = TABS.find((t) => t.key === spGet(sp, "tab")) ?? TABS[0];
-  const q = spGet(sp, "q"), category = spGet(sp, "category");
+  const q = spGet(sp, "q"), category = spGet(sp, "category"), area = spGet(sp, "area");
   const { page, take, skip, perPage } = pageParams(sp);
   const filters: Prisma.EventWhereInput = {
     ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { locationName: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }] } : {}),
     ...(category ? { categoryId: category } : {}),
+    ...(area === OUTSIDE_COUNTY ? { outsideCounty: true } : area === "county" ? { outsideCounty: false } : {}),
   };
   const where = { AND: [tab.where, filters] };
   const [rows, total, counts, categories] = await Promise.all([
@@ -43,13 +45,13 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     Promise.all(TABS.map((t) => db.event.count({ where: { AND: [t.where, filters] } }))),
     db.eventCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
   ]);
-  const href = (k: string) => `/admin/events/?tab=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${category}` : ""}`;
+  const href = (k: string) => `/admin/events/?tab=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${category}` : ""}${area ? `&area=${area}` : ""}`;
   return (
     <>
       <PageHeader title="Events" description="Community calendar. Recurring events show once here and expand on the public calendar." actions={<><Link href="/admin/events/categories/" className="btn-secondary">Categories</Link><Link href="/admin/events/new/" className="btn-primary"><Plus className="h-4 w-4" /> Create event</Link></>} />
       <LinkTabs items={TABS.map((t, i) => ({ label: t.label, href: href(t.key), active: t.key === tab.key, count: counts[i] }))} />
       <div className="card overflow-hidden">
-        <ListToolbar placeholder="Search title, venue or city…" filters={[{ name: "category", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) }]} />
+        <ListToolbar placeholder="Search title, venue or city…" filters={[{ name: "category", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) }, { name: "area", label: "Area", options: [{ value: "county", label: "Tuscarawas County" }, { value: OUTSIDE_COUNTY, label: OUTSIDE_COUNTY_LABEL }] }]} />
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
@@ -70,7 +72,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               ),
             },
             { header: "When", cell: (r) => <span className="whitespace-nowrap text-slate-700">{formatDateTime(r.startAt)}</span> },
-            { header: "Where", cell: (r) => <span className="text-slate-600">{[r.locationName, r.city].filter(Boolean).join(", ") || "—"}</span> },
+            { header: "Where", cell: (r) => <span className="text-slate-600">{[r.locationName, r.city && placeLabel(r)].filter(Boolean).join(", ") || "—"}{r.outsideCounty && <span className="badge-blue ml-1">{OUTSIDE_COUNTY_LABEL}</span>}</span> },
             { header: "Status", cell: (r) => <StatusBadge status={r.status} /> },
             { header: "Submitted by", cell: (r) => <span className="text-slate-600">{r.submitterEmail || r.business?.name || "Staff"}</span>, hideOnMobile: true },
           ]}
