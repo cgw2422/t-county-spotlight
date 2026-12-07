@@ -69,18 +69,23 @@ export async function ArticleView({ article: a, related, saved }: { article: Art
   const spotlightLayout = sidebar.length > 0;
   const imageFit = spotlightLayout && image ? await storyImageFit(image, a.businesses.map((x) => x.business.logoUrl)) : "cover";
 
+  // Labels above the title: the Spotlight badge, then categories; a "Spotlight(s)" category would only repeat the badge.
+  const isSpotlight = a.kind === "SPOTLIGHT";
+  const labels = a.categories.filter((c) => !(isSpotlight && /spotlight/i.test(c.name))).slice(0, 3);
   const intro = (
     <>
       <Breadcrumbs items={[{ label: section.label, href: section.href }, { label: truncate(title, 60) }]} />
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        {a.kind === "SPOTLIGHT" && <span className="badge bg-amber-100 text-amber-900"><Star className="h-3 w-3 fill-current" aria-hidden /> Business Spotlight</span>}
-        {a.categories.slice(0, 3).map((c) => (
-          <Link key={c.id} href={`/articles/?category=${encodeURIComponent(c.slug)}`} className="eyebrow hover:underline">{c.name}</Link>
-        ))}
-      </div>
-      <h1 className="mt-3 font-display text-3xl font-bold leading-[1.1] text-navy-900 text-balance sm:text-5xl">{title}</h1>
-      {a.excerpt && <p className="mt-4 text-lg leading-relaxed text-slate-600 sm:text-xl">{truncate(stripHtml(a.excerpt), 320)}</p>}
-      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-slate-200 py-3 text-sm text-slate-600">
+      {(isSpotlight || labels.length > 0) && (
+        <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="article-labels">
+          {isSpotlight && <span className="badge bg-amber-100 text-amber-900"><Star className="h-3 w-3 fill-current" aria-hidden /> Business Spotlight</span>}
+          {labels.map((c) => (
+            <Link key={c.id} href={`/articles/?category=${encodeURIComponent(c.slug)}`} className="eyebrow hover:underline">{c.name}</Link>
+          ))}
+        </div>
+      )}
+      {/* No excerpt under the title: it still feeds cards, search, SEO and sharing, but the page goes straight to the story. */}
+      <h1 className={`${isSpotlight || labels.length > 0 ? "mt-3" : "mt-6"} font-display text-3xl font-bold leading-[1.1] text-navy-900 text-balance sm:text-5xl`}>{title}</h1>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-slate-200 py-3 text-sm text-slate-600">
         {author && <span className="flex items-center gap-1.5"><UserRound className="h-4 w-4" aria-hidden /> By <span className="font-semibold text-slate-800">{author}</span></span>}
         {a.publishedAt && (
           <span className="flex items-center gap-1.5"><CalendarDays className="h-4 w-4" aria-hidden /><time dateTime={a.publishedAt.toISOString()}>{formatDate(a.publishedAt)}</time></span>
