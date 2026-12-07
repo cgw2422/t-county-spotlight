@@ -75,7 +75,7 @@ async function main() {
     await test("applicationPath / sign-in href keep the claim and draft", async () => {
       assert.equal(flow.applicationPath({ claimSlug: "joes-diner" }), "/list-your-business/?claim=joes-diner");
       assert.equal(flow.signInToApplicationHref({ claimSlug: "joes-diner", draft: "abc" }), `/login/?next=${encodeURIComponent("/list-your-business/?claim=joes-diner&draft=abc")}`);
-      assert.equal(flow.applicationPath({}), "/list-your-business/");
+      assert.equal(flow.applicationPath({}), "/list-your-business/?type=business", "back to the business form, past the listing-type step");
     });
 
     // ───────── password + names ─────────

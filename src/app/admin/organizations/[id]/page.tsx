@@ -19,16 +19,19 @@ import { OrgStatusBadge, KindBadge, OwnershipBadge, PublishBadge } from "@/compo
 import { StaffListingFields } from "@/components/gives/staff-listing-fields";
 import { OrgProfileForm } from "@/components/gives/org-profile-form";
 import { toOrgFormValues } from "@/components/gives/org-form-values";
+import { ChangeListingType } from "@/components/admin/change-listing-type";
+import { ConversionSuccess, ConvertedAwayNotice } from "@/components/admin/conversion-notices";
+import { conversionPreview } from "@/lib/listing-conversion";
 import { adminSaveOrg, markOrgChecked, setOrgPublished, setOrgStatus, toggleOrgFeatured, trashOrg, verifyOrg } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Organization" };
 
-export default async function AdminOrganizationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+export default async function AdminOrganizationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; converted?: string }> }) {
   const user = await requireStaff();
   const isAdmin = user.role === "ADMIN";
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, converted } = await searchParams;
   const org = await db.organization.findUnique({
     where: { id },
     include: {
@@ -41,6 +44,7 @@ export default async function AdminOrganizationPage({ params, searchParams }: { 
     },
   });
   if (!org) notFound();
+  const clt = isAdmin && !org.convertedToBusinessId ? await conversionPreview({ kind: "organization", id: org.id }) : null;
   const [registration, verifier, creator, donationVerified, importBatch, accessRows] = await Promise.all([
     db.auditLog.findFirst({ where: { action: "organization.register", entityId: org.id }, include: { user: { select: { email: true, name: true } } } }),
     org.verifiedById ? db.user.findUnique({ where: { id: org.verifiedById }, select: { email: true, name: true } }) : null,
@@ -70,6 +74,7 @@ export default async function AdminOrganizationPage({ params, searchParams }: { 
         eyebrow={<div className="flex flex-wrap gap-1.5"><OrgStatusBadge status={org.status} /><PublishBadge published={org.isPublished} /><OwnershipBadge status={org.ownershipStatus} /><KindBadge kind={org.kind} />{org.verifiedAt && <span className="badge-blue"><BadgeCheck className="h-3 w-3" /> Verified</span>}{org.isFeatured && <span className="badge-orange">Featured</span>}{org.deletedAt && <span className="badge-red">Deleted</span>}</div>}
         actions={
           <>
+            {isAdmin && clt && <ChangeListingType listing={{ kind: "organization", id: org.id }} preview={clt} />}
             {isPublic && <a href={orgHref(org)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" /> View</a>}
             {org.isPublished
               ? <ActionButton action={setOrgPublished} fields={{ ...fid, publish: "0" }} confirm={{ title: `Unpublish ${org.name}?`, body: "The listing is hidden from the public. Ownership, members and content are kept.", confirmLabel: "Unpublish" }}><EyeOff className="h-4 w-4" /> Unpublish</ActionButton>
@@ -85,6 +90,8 @@ export default async function AdminOrganizationPage({ params, searchParams }: { 
           </>
         }
       />
+      {converted && <ConversionSuccess id={org.id} />}
+      {org.convertedToBusinessId && <ConvertedAwayNotice kind="organization" id={org.id} />}
       {created && (
         <div className="mb-4"><Notice tone="success" title={created === "published" ? "Listing created and published" : "Listing saved as a draft"}>{created === "published" ? "It's public now and shows a “claim this listing” notice until a representative manages it." : "It isn't public yet. Use Publish when it's ready."}</Notice></div>
       )}

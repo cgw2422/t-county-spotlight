@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, Search, Shield, ShieldAlert, Store } from "lucide-react";
+import { ChevronRight, HeartHandshake, Search, Shield, ShieldAlert, Store } from "lucide-react";
+import { getUserOrganizations } from "@/lib/gives/access";
 import { getOwnedBusinesses, isStaff, requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { PlainShell } from "@/components/dashboard/shell";
@@ -28,12 +29,16 @@ function SuspendedNotice({ name, contactEmail }: { name: string; contactEmail: s
 export default async function DashboardHome({ searchParams }: { searchParams: Promise<{ to?: string; suspended?: string }> }) {
   const user = await requireUser("/dashboard/");
   const { to, suspended: suspendedParam } = await searchParams;
-  const all = await getOwnedBusinesses(user.id);
+  const [all, orgsAll] = await Promise.all([getOwnedBusinesses(user.id), getUserOrganizations(user.id)]);
+  // Churches and nonprofits the user manages (e.g. a business listing that was converted to a church).
+  const orgs = orgsAll.filter((o) => !["SUSPENDED", "ARCHIVED"].includes(o.status));
   // Suspended listings can't be managed: list them with a message, and never auto-redirect into one (that looped).
   const businesses = all.filter((b) => b.status !== "SUSPENDED");
   const suspended = all.filter((b) => b.status === "SUSPENDED");
   const sub = to && ALLOWED_TO.includes(to) ? `${to}/` : "";
-  if (businesses.length === 1 && suspended.length === 0 && !suspendedParam) redirect(`/dashboard/${businesses[0].id}/${sub}`);
+  if (businesses.length === 1 && suspended.length === 0 && !suspendedParam && orgs.length === 0) redirect(`/dashboard/${businesses[0].id}/${sub}`);
+  // Only organizations: their own dashboard (one → straight in; several → the organization list).
+  if (businesses.length === 0 && suspended.length === 0 && orgs.length) redirect(orgs.length === 1 ? `/organization/${orgs[0].id}/` : "/organization/");
   const settings = suspended.length ? await getSettings() : null;
   const suspendedList = suspended.length > 0 && (
     <div className="mt-6 space-y-3 text-left">
@@ -103,6 +108,25 @@ export default async function DashboardHome({ searchParams }: { searchParams: Pr
           </li>
         ))}
       </ul>
+      {orgs.length > 0 && (
+        <>
+          <h2 className="mt-8 font-display text-xl font-semibold text-navy-900">Your churches &amp; nonprofits</h2>
+          <ul className="mt-3 grid gap-3" data-testid="dashboard-orgs">
+            {orgs.map((o) => (
+              <li key={o.id}>
+                <Link href={`/organization/${o.id}/`} className="card card-hover flex min-h-16 items-center gap-4 p-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-hillside-600 text-white"><HeartHandshake className="h-6 w-6" aria-hidden /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-navy-900">{o.name}</span>
+                    <span className="text-sm text-slate-500">{o.kind === "CHURCH" ? "Church" : "Nonprofit"} · always free</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-slate-400" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/account/" className="btn-ghost">My account</Link>
         <Link href="/my-t-county/" className="btn-ghost">My T County</Link>

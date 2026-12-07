@@ -10,6 +10,8 @@ import { ActionButton } from "@/components/admin/action-button";
 import { Checkbox, SelectField, TextArea } from "@/components/admin/form-field";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { applicationClaim, applicationWantsAdvertising } from "@/lib/applications";
+import { ChangeListingType } from "@/components/admin/change-listing-type";
+import { conversionPreview } from "@/lib/listing-conversion";
 import { approveApplication, rejectApplication } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export default async function ApplicationPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
+  const staff = await requireStaff();
+  const isAdmin = staff.role === "ADMIN";
   const { id } = await params;
   const app = await db.businessApplication.findUnique({ where: { id }, include: { user: { select: { id: true, email: true, name: true, status: true, passwordHash: true } }, business: { select: { id: true, name: true } } } });
   if (!app) notFound();
@@ -52,11 +55,20 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
     ? (applicantBlocked ? `The applicant's account is ${existingUser.status === "DELETED" ? "deleted" : "blocked"}.` : `${app.userId ? "The applicant's own" : "Existing"} ${existingUser.role.toLowerCase().replace("_", " ")} account will be linked. Their password isn't changed.`)
     : "A Business Owner account will be created without a password, and they're emailed an invitation to set one.";
   const guess = categories.find((c) => app.category && c.name.toLowerCase().includes(app.category.toLowerCase().split(/[ &,]/)[0]));
-  const extra = app.data && typeof app.data === "object" ? Object.entries(app.data as Record<string, unknown>).filter(([k, v]) => k !== "advertisingInterest" && v !== null && v !== "" && typeof v !== "object") : [];
+  // A pending application (not a claim) can become a church/nonprofit registration instead (administrators only).
+  const clt = isAdmin && app.status === "PENDING" && !applicationClaim(app) ? await conversionPreview({ kind: "application", id: app.id }) : null;
+  const convertedTo = app.data && typeof app.data === "object" && !Array.isArray(app.data) ? ((app.data as Record<string, unknown>).convertedTo as { kind: string; organizationId: string } | undefined) : undefined;
+  const extra = app.data && typeof app.data === "object" ? Object.entries(app.data as Record<string, unknown>).filter(([k, v]) => k !== "advertisingInterest" && k !== "convertedTo" && v !== null && v !== "" && typeof v !== "object") : [];
 
   return (
     <>
-      <PageHeader title={app.businessName} back={{ href: "/admin/applications/", label: "Applications" }} eyebrow={<StatusBadge status={app.status} />} description={`Submitted ${formatDateTime(app.createdAt)}`} />
+      <PageHeader title={app.businessName} back={{ href: "/admin/applications/", label: "Applications" }} eyebrow={<StatusBadge status={app.status} />} description={`Submitted ${formatDateTime(app.createdAt)}`}
+        actions={clt ? <ChangeListingType listing={{ kind: "application", id: app.id }} preview={clt} /> : undefined} />
+      {convertedTo && (
+        <div className="mb-4" data-testid="application-converted">
+          <Notice tone="info" title="Converted">This application became a {convertedTo.kind === "CHURCH" ? "church" : "nonprofit"} registration instead of a business listing. <Link href={`/admin/organizations/${convertedTo.organizationId}/`} className="font-semibold underline">Open it</Link></Notice>
+        </div>
+      )}
       <div className="mb-4" data-testid="application-kind">
         {claim ? (
           <span className="badge-amber">

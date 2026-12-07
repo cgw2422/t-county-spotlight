@@ -185,6 +185,9 @@ model Business {
   /// When the preference last changed, and by which account (null = set by staff or on application approval)
   advertisingInterestUpdatedAt DateTime?
   advertisingInterestUpdatedById String?
+  /// Set when this listing was converted to a church/nonprofit (the record is archived with deletedAt and kept
+  /// so a later conversion back can reuse it). See src/lib/listing-conversion.ts.
+  convertedToOrganizationId String?
   updatedAt      DateTime      @updatedAt
 
   categories    BusinessCategory[]
@@ -966,6 +969,10 @@ model Organization {
   seoTitle         String?
   seoDescription   String?
   deletedAt        DateTime?
+  /// Photo gallery ([{ url, alt }]), e.g. carried over from a business listing that was converted
+  photos           Json?
+  /// Set when this listing was converted to a business (archived with deletedAt; reused if converted back)
+  convertedToBusinessId String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -2399,4 +2406,26 @@ model SponsorshipVisit {
   visitorHash String
 
   @@id([day, resourceKey, visitorHash])
+}
+
+/**
+ * Listing type changes made by administrators (business ⇄ church ⇄ nonprofit, or a pending business application
+ * turned into a church/nonprofit registration). Links the previous record to the new one; see
+ * src/lib/listing-conversion.ts.
+ */
+model ListingConversion {
+  id        String   @id @default(cuid())
+  /// BUSINESS | CHURCH | NONPROFIT | COMMUNITY_GROUP | APPLICATION
+  fromType  String
+  fromId    String
+  toType    String
+  toId      String
+  adminId   String?
+  /// What moved and what stayed with the archived record (counts, ids, old and new URLs)
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([fromId])
+  @@index([toId])
+  @@index([createdAt])
 }

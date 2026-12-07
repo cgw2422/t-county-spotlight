@@ -183,6 +183,9 @@ export async function trashBusiness(_: ActionState, fd: FormData): Promise<Actio
 export async function restoreBusiness(_: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireStaff();
   const id = String(fd.get("id") ?? "");
+  // A listing converted to a church/nonprofit lives on as that listing; restoring this archived copy would duplicate it.
+  const prev = await db.business.findUnique({ where: { id }, select: { convertedToOrganizationId: true } });
+  if (prev?.convertedToOrganizationId) return { error: "This business was converted to a church or nonprofit listing. Open that listing and change its type back instead." };
   const b = await db.business.update({ where: { id }, data: { deletedAt: null, status: "DRAFT" } });
   await audit(user.id, "business.restore", "Business", b.id, { name: b.name });
   revalidatePath("/admin/businesses");

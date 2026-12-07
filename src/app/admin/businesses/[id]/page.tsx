@@ -20,16 +20,19 @@ import { getBusinessEntitlements } from "@/lib/entitlements";
 import { countListingEvents } from "@/lib/listing-limits";
 import { grantMembership, revokeMembership, saveBusinessArticles, savePhotos, setBusinessStatus, trashBusiness } from "../actions";
 import { setRecommendationsDisabled } from "../../recommendations/actions";
+import { ChangeListingType } from "@/components/admin/change-listing-type";
+import { ConversionSuccess, ConvertedAwayNotice } from "@/components/admin/conversion-notices";
+import { conversionPreview } from "@/lib/listing-conversion";
 import { getBusinessSpotlightArticles } from "@/lib/spotlights";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Edit business" };
 
-export default async function EditBusinessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; claimed?: string; owner?: string }> }) {
+export default async function EditBusinessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; claimed?: string; owner?: string; converted?: string }> }) {
   const user = await requireStaff();
   const isAdmin = user.role === "ADMIN";
   const { id } = await params;
-  const { created, claimed, owner } = await searchParams;
+  const { created, claimed, owner, converted } = await searchParams;
   const b = await db.business.findUnique({
     where: { id },
     include: {
@@ -52,6 +55,7 @@ export default async function EditBusinessPage({ params, searchParams }: { param
   ]);
   const adUser = b.advertisingInterestUpdatedById ? await db.user.findUnique({ where: { id: b.advertisingInterestUpdatedById }, select: { name: true, email: true } }) : null;
   const adUpdatedBy = adUser ? adUser.name || adUser.email : null;
+  const clt = isAdmin && !b.convertedToOrganizationId ? await conversionPreview({ kind: "business", id: b.id }) : null;
   const spotlighted = spotlightArticles.some((a) => a.live);
   const tierLabel = entitlements.tier === "PREMIUM" ? "Premium" : "Free";
   const now = new Date();
@@ -65,6 +69,7 @@ export default async function EditBusinessPage({ params, searchParams }: { param
         eyebrow={<div className="flex flex-wrap gap-1.5"><StatusBadge status={b.status} />{spotlighted && <span className="badge-blue">Editorial spotlight</span>}{activeSubs[0] && <span className="badge-green">{activeSubs[0].plan.name} member</span>}{b.deletedAt && <span className="badge-red">Deleted</span>}</div>}
         actions={
           <>
+            {isAdmin && clt && !b.convertedToOrganizationId && <ChangeListingType listing={{ kind: "business", id: b.id }} preview={clt} />}
             {b.status === "PUBLISHED" && <a href={businessHref(b)} target="_blank" rel="noreferrer" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" /> View</a>}
             {b.status !== "PUBLISHED" && <ActionButton action={setBusinessStatus} fields={{ id: b.id, status: "PUBLISHED" }} className="btn-primary btn-sm"><CheckCircle2 className="h-4 w-4" /> Publish</ActionButton>}
             {b.status !== "SUSPENDED" && <ActionButton action={setBusinessStatus} fields={{ id: b.id, status: "SUSPENDED" }} confirm={{ title: `Suspend ${b.name}?`, body: "The listing is hidden from the site and owners lose dashboard access until reactivated.", confirmLabel: "Suspend", danger: true }}><Ban className="h-4 w-4" /> Suspend</ActionButton>}
@@ -72,6 +77,8 @@ export default async function EditBusinessPage({ params, searchParams }: { param
           </>
         }
       />
+      {converted && <ConversionSuccess id={b.id} />}
+      {b.convertedToOrganizationId && <ConvertedAwayNotice kind="business" id={b.id} />}
       {claimed && <div className="mb-4"><Notice tone="success">Claim approved. The applicant was added as an owner of this existing listing — its content, photos, recommendations and membership were not changed.{owner === "new" && " An owner account was created without a password — use Listing Access → Resend invitation to email them a secure link to set one."}</Notice></div>}
       {created && <div className="mb-4"><Notice tone="success">Business created. Add photos, owners and linked articles using the tabs below.{owner === "new" && " An owner account was created without a password — use Listing Access → Resend invitation to email them a secure link to set one."}</Notice></div>}
       {/* Advertising & sponsorship lead preference (business-level, set by the owner). */}

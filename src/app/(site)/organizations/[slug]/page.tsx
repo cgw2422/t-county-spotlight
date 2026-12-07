@@ -11,9 +11,11 @@ import { Breadcrumbs } from "@/components/public/breadcrumbs";
 import { JsonLd } from "@/components/public/json-ld";
 import { ShareButtons } from "@/components/public/share-buttons";
 import { SaveButton } from "@/components/public/save-button";
-import { isSaved } from "@/components/public/server";
+import { followRedirectIfAny, isSaved } from "@/components/public/server";
 import { PulseMentions } from "@/components/pulse/pulse-mentions";
 import { buildMetadata } from "@/components/public/seo";
+import { PhotoGallery } from "@/components/public/photo-gallery";
+import { readOrgPhotos } from "@/lib/gives/constants";
 import { ActivitySections, ContactCard, DonateCard, ProfileHeader, UnclaimedNotice } from "@/components/gives/profile-sections";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +39,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function OrganizationPage({ params }: Props) {
   const { slug } = await params;
   const o = await loadPublicOrg(slug);
-  if (!o) notFound();
+  if (!o) {
+    await followRedirectIfAny(`/organizations/${slug}/`); // e.g. an organization that was converted to a business listing
+    notFound();
+  }
   if (o.kind === "CHURCH") permanentRedirect(orgHref(o));
+  const gallery = readOrgPhotos(o.photos);
   const [a, saved] = await Promise.all([loadOrgActivity(o.id), isSaved("ORGANIZATION", o.id)]);
   const url = absoluteUrl(orgHref(o));
   const description = sanitizeRichText(o.description);
@@ -79,6 +85,13 @@ export default async function OrganizationPage({ params }: Props) {
                 {description && <div className={`${PROSE_CLASSES} mt-6 text-slate-800`} dangerouslySetInnerHTML={{ __html: description }} />}
               </section>
             )}
+            {gallery.length > 0 && (
+              <section aria-labelledby="photos-title" data-testid="org-photos">
+                <h2 id="photos-title" className="section-title">Photos</h2>
+                <div className="mt-4"><PhotoGallery photos={gallery.map((p, i) => ({ id: String(i), url: p.url, alt: p.alt || `${o.name} photo ${i + 1}`, caption: p.caption ?? null }))} name={o.name} /></div>
+              </section>
+            )}
+
             {impact && (
               <section aria-labelledby="impact-title">
                 <h2 id="impact-title" className="section-title">{claimed ? "Our impact" : "Community impact"}</h2>

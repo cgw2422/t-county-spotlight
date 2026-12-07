@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ChevronRight, Church, Clock, HeartHandshake, ShieldCheck, Store } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
@@ -65,11 +65,39 @@ async function Confirmation({ appId, userId, accountNew, dup, nlToken }: { appId
   );
 }
 
+/** "What type of organization are you listing?" Business continues here; churches and nonprofits register on T County Gives. */
+function ListingTypeChooser({ start }: { start: string }) {
+  const options = [
+    { href: `/list-your-business/?type=business${start ? `&start=${encodeURIComponent(start)}` : ""}`, icon: Store, title: "Business", text: "Local businesses and service providers.", testid: "lyb-type-business" },
+    { href: "/gives/register/?kind=church", icon: Church, title: "Church", text: "Local churches and places of worship.", testid: "lyb-type-church" },
+    { href: "/gives/register/?kind=nonprofit", icon: HeartHandshake, title: "Nonprofit Organization", text: "Charities, community organizations, and nonprofit groups.", testid: "lyb-type-nonprofit" },
+  ];
+  return (
+    <section className="card p-5 sm:p-8" aria-labelledby="lyb-type-title" data-testid="lyb-type-chooser">
+      <h2 id="lyb-type-title" className="font-display text-xl font-bold text-navy-900 sm:text-2xl">What type of organization are you listing?</h2>
+      <ul className="mt-5 grid gap-3">
+        {options.map((o) => (
+          <li key={o.title}>
+            <Link href={o.href} className="flex min-h-16 items-center gap-4 rounded-xl border border-slate-200 p-4 transition hover:border-brand-300 hover:bg-slate-50" data-testid={o.testid}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-navy-900 text-white"><o.icon className="h-6 w-6" aria-hidden /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold text-navy-900">{o.title}</span><span className="text-sm text-slate-600">{o.text}</span></span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-5 flex items-start gap-2 rounded-xl bg-hillside-50 p-3 text-sm font-medium text-hillside-800" data-testid="lyb-free-note"><HeartHandshake className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Churches and nonprofit organizations are always free on T County Connect.</p>
+    </section>
+  );
+}
+
 export default async function ListYourBusinessPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const claimSlug = param(sp, "claim");
   const draftToken = param(sp, "draft") || undefined;
   const submitted = param(sp, "submitted");
+  // First step: what kind of organization? (Skipped for claims, saved drafts, confirmations and once "Business" is chosen.)
+  const chooseType = !claimSlug && !draftToken && !submitted && param(sp, "type") !== "business";
   const [user, categories, claim, cmsPage, settings, nl, draft] = await Promise.all([
     getCurrentUser(),
     db.businessCategory.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { name: true } }),
@@ -119,7 +147,7 @@ export default async function ListYourBusinessPage({ searchParams }: { searchPar
             <p className="mt-6 flex gap-2 text-sm text-slate-500"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />Every application is reviewed by a real person. We&rsquo;ll reach out within a few business days.</p>
           </div>
           <div className="relative">
-            {confirmation ?? (claimed ? (
+            {chooseType ? <ListingTypeChooser start={param(sp, "start")} /> : confirmation ?? (claimed ? (
               <div className="card p-6 sm:p-8" data-testid="lyb-claimed">
                 <ShieldCheck className="h-10 w-10 text-hillside-600" aria-hidden />
                 <h2 className="mt-3 font-display text-xl font-bold text-navy-900">This listing is already managed</h2>
@@ -144,7 +172,7 @@ export default async function ListYourBusinessPage({ searchParams }: { searchPar
                 newsletterTagline={nl.tagline}
               />
             ))}
-            {!confirmation && !claimed && user && (
+            {!chooseType && !confirmation && !claimed && user && (
               <p className="mt-3 text-xs text-slate-500" data-testid="lyb-signed-in-as">Signed in as {user.email}.</p>
             )}
           </div>

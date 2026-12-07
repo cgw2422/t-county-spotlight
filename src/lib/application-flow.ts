@@ -73,6 +73,8 @@ export function applicationPath(opts: { claimSlug?: string | null; draft?: strin
   const p = new URLSearchParams();
   if (opts.claimSlug) p.set("claim", opts.claimSlug);
   if (opts.draft) p.set("draft", opts.draft);
+  // The listing-type step was answered ("Business"): come back to the business form, not the chooser.
+  if (!opts.claimSlug && !opts.draft) p.set("type", "business");
   const s = p.toString();
   return `/list-your-business/${s ? `?${s}` : ""}`;
 }

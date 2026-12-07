@@ -241,3 +241,9 @@ export function claimRiskReasons(c: { email: string; emailVerifiedAt: Date | nul
 export function daysAgo(days: number) {
   return new Date(Date.now() - days * 86400_000);
 }
+
+/** Photo gallery stored on an organization ([{ url, alt, caption }]); invalid entries are skipped. */
+export type OrgPhoto = { url: string; alt?: string | null; caption?: string | null };
+export function readOrgPhotos(v: unknown): OrgPhoto[] {
+  return Array.isArray(v) ? v.filter((p): p is OrgPhoto => !!p && typeof p === "object" && typeof (p as OrgPhoto).url === "string" && !!(p as OrgPhoto).url).slice(0, 40) : [];
+}

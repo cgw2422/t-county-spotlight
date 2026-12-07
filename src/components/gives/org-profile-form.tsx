@@ -7,6 +7,8 @@ import { htmlToText } from "@/components/dashboard/text";
 import { KIND_LABEL, ORG_KINDS, SERVICE_DAYS, SERVICE_DAY_NAMES, SOCIAL_KEYS, readLeaders, readServiceTimes } from "@/lib/gives/constants";
 import { OrgImageUpload } from "./org-image-upload";
 import { OrgCoverField } from "@/components/ui/cover-photo-field";
+import { OrgPhotosField } from "./org-photos-field";
+import type { OrgPhoto } from "@/lib/gives/constants";
 import { RowsEditor } from "./rows-editor";
 
 export type OrgFormValues = {
@@ -14,7 +16,7 @@ export type OrgFormValues = {
   impact: string | null; logoUrl: string | null; coverUrl: string | null; coverFocusX: number; coverFocusY: number; email: string | null; emailPublic: boolean; phone: string | null;
   website: string | null; socials: unknown; address: string | null; city: string | null; zip: string | null; serviceArea: string | null;
   donationUrl: string | null; wishlistUrl: string | null; ein: string | null; denomination: string | null; leadership: unknown;
-  serviceTimes: unknown; ministries: string[]; livestreamUrl: string | null; accessibility: string | null; planYourVisit: string | null;
+  serviceTimes: unknown; ministries: string[]; livestreamUrl: string | null; accessibility: string | null; planYourVisit: string | null; photos?: OrgPhoto[];
 };
 
 function Section({ title, description, children, id }: { title: string; description?: string; children: React.ReactNode; id?: string }) {
@@ -80,6 +82,12 @@ export function OrgProfileForm({ org, action, allowKind, extra, submitLabel = "S
           <OrgCoverField orgId={org.id} defaultValue={org.coverUrl} focusX={org.coverFocusX} focusY={org.coverFocusY} />
         </div>
       </Section>
+
+      {!!org.photos?.length && (
+        <Section title="Photos" description="Shown as a gallery on your public page.">
+          <OrgPhotosField defaultValue={org.photos} />
+        </Section>
+      )}
 
       <Section title="Giving" description="Donations go directly to you through your own donation page — T County Gives never handles money and is always free.">
         <TextField name="donationUrl" label="Donation page link" defaultValue={org.donationUrl ?? ""} inputMode="url" placeholder="https://" />

@@ -56,7 +56,7 @@ export function ApplicationForm({ categories, cities, defaults, claimSlug, signe
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <Link href={signInHref} className="btn-secondary min-h-14 text-base" data-testid="lyb-sign-in"><LogIn className="h-5 w-5" aria-hidden /> Sign In</Link>
           <a
-            href={`?${new URLSearchParams({ ...(claimSlug ? { claim: claimSlug } : {}), ...(draftToken ? { draft: draftToken } : {}), start: "create" }).toString()}`}
+            href={`?${new URLSearchParams({ ...(claimSlug ? { claim: claimSlug } : { type: "business" }), ...(draftToken ? { draft: draftToken } : {}), start: "create" }).toString()}`}
             onClick={(e) => { e.preventDefault(); setMode("create"); }}
             className="btn-primary min-h-14 text-base" data-testid="lyb-create"
           ><UserPlus className="h-5 w-5" aria-hidden /> Create a Free Account</a>

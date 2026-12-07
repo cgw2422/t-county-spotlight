@@ -5,6 +5,7 @@ import { normalizeUrl, textToHtml } from "@/components/dashboard/text";
 import { Prisma, type Organization } from "@/generated/prisma/client";
 import { IMAGE_RIGHTS_LABEL, SERVICE_DAYS, SOCIAL_KEYS, ORG_KINDS, readLeaders, readServiceTimes } from "./constants";
 import { ownImageUrl } from "./queries";
+import { readOrgPhotos } from "./constants";
 import { focusFromForm } from "@/lib/cover";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -24,7 +25,7 @@ function jsonArr(fd: FormData, k: string): unknown[] {
  * Parses the organization profile form (shared by the organization dashboard
  * and the admin editor). Returns Prisma update data or field errors.
  */
-export function parseOrgProfile(fd: FormData, existing: Pick<Organization, "logoUrl" | "coverUrl" | "kind">, opts: { allowKind?: boolean } = {}) {
+export function parseOrgProfile(fd: FormData, existing: Pick<Organization, "logoUrl" | "coverUrl" | "kind"> & { photos?: unknown }, opts: { allowKind?: boolean } = {}) {
   const fieldErrors: Record<string, string> = {};
   const name = sanitizePlain(str(fd, "name"), 160);
   if (!name) fieldErrors.name = "Please enter the organization's name.";
@@ -110,6 +111,13 @@ export function parseOrgProfile(fd: FormData, existing: Pick<Organization, "logo
     } satisfies Prisma.OrganizationUpdateInput);
   }
 
+  // Gallery: keep/remove and re-describe photos the listing already has (never adds outside URLs).
+  if (fd.has("photos")) {
+    let posted: unknown = [];
+    try { posted = JSON.parse(str(fd, "photos") || "[]"); } catch { posted = []; }
+    const known = new Map(readOrgPhotos(existing.photos).map((p) => [p.url, p]));
+    data.photos = readOrgPhotos(posted).filter((p) => known.has(p.url)).map((p) => ({ ...known.get(p.url)!, alt: sanitizePlain(p.alt ?? "", 200) || null })) as Prisma.InputJsonValue;
+  }
   return { data, fieldErrors };
 }
 
