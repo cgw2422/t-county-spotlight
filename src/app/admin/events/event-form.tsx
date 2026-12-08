@@ -72,6 +72,7 @@ export async function EventForm({ e, categories, business, organization, default
             <FormGrid>
               <TextField name="price" label="Price" defaultValue={e?.price ?? ""} placeholder="$10 adults, kids free" help="Used when the event is not free." />
               <TextField name="ticketUrl" type="url" label="Ticket / info link" defaultValue={e?.ticketUrl ?? ""} placeholder="https://" />
+              <TextField name="officialUrl" type="url" label="Event website" defaultValue={e?.officialUrl ?? ""} placeholder="https://" help="The organizer's page for the event (shown as “Event website”)." />
             </FormGrid>
           </div>
         </Card>

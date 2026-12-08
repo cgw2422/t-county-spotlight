@@ -6,7 +6,7 @@ import {
   LayoutDashboard, FileText, Landmark, Building2, FileStack, Image as ImageIcon, Store, ClipboardList, Tags, Megaphone, Briefcase,
   CalendarDays, CalendarCog, BadgePercent, Home, Sparkles, Menu as MenuIcon, ArrowRightLeft, Users, CreditCard,
   Palette, Leaf, Settings, ScrollText, DatabaseZap, HeartHandshake, Church, HandHelping, Mail, Star, ChevronsLeft, ChevronsRight, X, Menu, ExternalLink, LogOut, ShieldCheck, ChevronDown,
-  MessagesSquare, MapPin, Gift, Handshake, LayoutGrid, ListOrdered, BarChart3, Inbox, CalendarClock, Tag, Truck, Compass, MapPinned, Lightbulb, ThumbsUp,
+  MessagesSquare, FileInput, MapPin, Gift, Handshake, LayoutGrid, ListOrdered, BarChart3, Inbox, CalendarClock, Tag, Truck, Compass, MapPinned, Lightbulb, ThumbsUp,
   type LucideIcon,
 } from "lucide-react";
 import { OhioMark } from "@/components/site/logo";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { signOutAction } from "@/app/admin/_actions/common";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; adminOnly?: boolean; badge?: keyof Counts };
-type Counts = { applications: number; events: number; specials: number; updates: number; articles: number; jobs: number; organizations: number; submissions?: number; garageSales?: number; suggestions?: number; businessLeads?: number };
+type Counts = { applications: number; events: number; eventImports?: number; specials: number; updates: number; articles: number; jobs: number; organizations: number; submissions?: number; garageSales?: number; suggestions?: number; businessLeads?: number };
 
 const NAV: { title: string; items: NavItem[] }[] = [
   { title: "Overview", items: [{ href: "/admin/", label: "Dashboard", icon: LayoutDashboard }, { href: "/admin/analytics/", label: "Community analytics", icon: BarChart3 }] },
@@ -54,6 +54,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     title: "Events & specials",
     items: [
       { href: "/admin/events/", label: "Events", icon: CalendarDays, badge: "events" },
+      { href: "/admin/events/import/", label: "Event import", icon: FileInput, badge: "eventImports" },
       { href: "/admin/events/categories/", label: "Event categories", icon: CalendarCog },
       { href: "/admin/specials/", label: "Specials", icon: BadgePercent, badge: "specials" },
     ],

@@ -47,6 +47,13 @@ export default async function EditEventPage({ params, searchParams }: { params: 
       {(e.submitterEmail || (e.submittedBy && e.status === "PENDING")) && (
         <div className="mb-4"><Notice title="Community submission">Submitted by {e.submittedBy?.name || e.submitterEmail || e.submittedBy?.email} on {formatDateTime(e.createdAt)}. Approving or rejecting emails the submitter.</Notice></div>
       )}
+      {e.importedAt && (
+        <div className="mb-4"><Notice title="Imported event">
+          Added from the event importer on {formatDateTime(e.importedAt)} — a community event, not counted against any business&apos;s event limit.
+          {e.sourceUrl && <> Source: <a href={e.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="break-all font-semibold text-brand-700 hover:underline">{e.sourceUrl}</a>.</>}
+          {e.lastVerifiedAt && <> Last verified {formatDateTime(e.lastVerifiedAt)}.</>}
+        </Notice></div>
+      )}
       {e.status === "REJECTED" && e.rejectionReason && <div className="mb-4"><Notice tone="danger" title="Rejected">{e.rejectionReason}</Notice></div>}
       <EventForm e={e} categories={categories} business={e.business ? { id: e.business.id, label: e.business.name, sub: e.business.city } : null} organization={e.organization ? { id: e.organization.id, label: e.organization.name, sub: e.organization.city } : null} />
       <div className="mt-8 flex justify-end">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { isOrgPublic } from "@/lib/gives/queries";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CalendarPlus, Clock, Download, MapPin, Repeat, Store, Ticket, UserRound } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock, Download, Globe, MapPin, Repeat, Store, Ticket, UserRound } from "lucide-react";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { PROSE_CLASSES } from "@/lib/prose";
 import { describeRecurrence, directionsUrl, eventTagLabel, expandOccurrences, googleCalendarUrl } from "@/lib/events";
@@ -187,20 +187,29 @@ export default async function EventPage({ params }: Props) {
                     {e.locationName && <span className="block font-medium text-slate-900">{e.locationName}</span>}
                     {e.address && <span className="block">{e.address}</span>}
                     {e.city && (e.outsideCounty
-                      ? <span className="block">{placeLabel(e)}</span>
-                      : <span className="block">{communityHref(e.city) ? <Link href={communityHref(e.city)!} className="hover:text-brand-700 hover:underline">{e.city}</Link> : e.city}, OH</span>)}
+                      ? <span className="block">{placeLabel(e)}{e.postalCode ? ` ${e.postalCode}` : ""}</span>
+                      : <span className="block">{communityHref(e.city) ? <Link href={communityHref(e.city)!} className="hover:text-brand-700 hover:underline">{e.city}</Link> : e.city}, OH{e.postalCode ? ` ${e.postalCode}` : ""}</span>)}
                     {mapUrl && <TrackedLink href={mapUrl} target="_blank" rel="noopener noreferrer" track={track("click_directions")} className="mt-1 inline-block font-semibold text-brand-700 hover:underline">View map &amp; directions</TrackedLink>}
                   </dd>
                 </div>
               )}
-              <div className="flex gap-3">
-                <dt><Ticket className="h-5 w-5 text-slate-400" aria-hidden /><span className="sr-only">Admission</span></dt>
-                <dd className="text-slate-700">{e.isFree ? <span className="badge-green">Free</span> : e.price ? e.price : "Paid admission"}</dd>
-              </div>
+              {/* Imported events whose admission the source didn't state show no admission line. */}
+              {(e.isFree || e.price || !e.importedAt) && (
+                <div className="flex gap-3">
+                  <dt><Ticket className="h-5 w-5 text-slate-400" aria-hidden /><span className="sr-only">Admission</span></dt>
+                  <dd className="text-slate-700">{e.isFree ? <span className="badge-green">Free</span> : e.price ? e.price : "Paid admission"}</dd>
+                </div>
+              )}
               {(e.organizer || business) && (
                 <div className="flex gap-3">
                   <dt><UserRound className="h-5 w-5 text-slate-400" aria-hidden /><span className="sr-only">Organizer</span></dt>
                   <dd className="text-slate-700">Hosted by {business ? <Link href={`/business/${business.slug}/`} className="font-semibold text-brand-700 hover:underline">{e.organizer || business.name}</Link> : e.organizer}</dd>
+                </div>
+              )}
+              {e.officialUrl && /^https?:\/\//i.test(e.officialUrl) && (
+                <div className="flex gap-3">
+                  <dt><Globe className="h-5 w-5 text-slate-400" aria-hidden /><span className="sr-only">Website</span></dt>
+                  <dd><a href={e.officialUrl} target="_blank" rel="noopener" className="font-semibold text-brand-700 hover:underline" data-testid="event-website">Event website</a></dd>
                 </div>
               )}
             </dl>

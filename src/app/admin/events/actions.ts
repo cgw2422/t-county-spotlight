@@ -36,6 +36,7 @@ const schema = z.object({
   organizer: zOpt(200),
   categoryId: zOpt(50),
   ticketUrl: zUrlOpt,
+  officialUrl: zUrlOpt,
   isFree: zBool,
   price: zOpt(60),
   status: z.enum(STATUSES).default("PUBLISHED"),
@@ -72,7 +73,7 @@ export async function saveEvent(_: ActionState, fd: FormData): Promise<ActionSta
   const data = {
     title: d.title, slug, description: d.description, imageUrl: d.imageUrl, startAt, endAt, allDay: d.allDay,
     recurrence: recurrence ?? Prisma.DbNull, locationName: d.locationName, address: d.address,
-    city: place?.community ?? null, outsideCounty: place?.outsideCounty ?? false, state: place?.state ?? null, organizer: d.organizer, ticketUrl: d.ticketUrl,
+    city: place?.community ?? null, outsideCounty: place?.outsideCounty ?? false, state: place?.state ?? null, organizer: d.organizer, ticketUrl: d.ticketUrl, officialUrl: d.officialUrl,
     isFree: d.isFree, price: d.isFree ? null : d.price, status: d.status, isFeatured: d.isFeatured, isSponsored: d.isSponsored,
     businessId, categoryId: d.categoryId, organizationId,
     tags: parseEventTags(fd.getAll("tags")),

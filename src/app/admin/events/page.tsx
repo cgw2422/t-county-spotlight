@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, CalendarDays, Pencil, Check, X, Star, Repeat } from "lucide-react";
+import { Plus, CalendarDays, Pencil, Check, X, Star, Repeat, FileInput } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -39,16 +39,17 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     ...(area === OUTSIDE_COUNTY ? { outsideCounty: true } : area === "county" ? { outsideCounty: false } : {}),
   };
   const where = { AND: [tab.where, filters] };
-  const [rows, total, counts, categories] = await Promise.all([
+  const [rows, total, counts, categories, importPending] = await Promise.all([
     db.event.findMany({ where, skip, take, orderBy: tab.order, include: { category: { select: { name: true } }, business: { select: { name: true } } } }),
     db.event.count({ where }),
     Promise.all(TABS.map((t) => db.event.count({ where: { AND: [t.where, filters] } }))),
     db.eventCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+    db.eventImportItem.count({ where: { status: "PENDING" } }),
   ]);
   const href = (k: string) => `/admin/events/?tab=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}${category ? `&category=${category}` : ""}${area ? `&area=${area}` : ""}`;
   return (
     <>
-      <PageHeader title="Events" description="Community calendar. Recurring events show once here and expand on the public calendar." actions={<><Link href="/admin/events/categories/" className="btn-secondary">Categories</Link><Link href="/admin/events/new/" className="btn-primary"><Plus className="h-4 w-4" /> Create event</Link></>} />
+      <PageHeader title="Events" description="Community calendar. Recurring events show once here and expand on the public calendar." actions={<><Link href="/admin/events/import/" className="btn-secondary" data-testid="import-link"><FileInput className="h-4 w-4" /> Import events{importPending ? <span className="badge-amber ml-1">{importPending}</span> : null}</Link><Link href="/admin/events/categories/" className="btn-secondary">Categories</Link><Link href="/admin/events/new/" className="btn-primary"><Plus className="h-4 w-4" /> Create event</Link></>} />
       <LinkTabs items={TABS.map((t, i) => ({ label: t.label, href: href(t.key), active: t.key === tab.key, count: counts[i] }))} />
       <div className="card overflow-hidden">
         <ListToolbar placeholder="Search title, venue or city…" filters={[{ name: "category", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) }, { name: "area", label: "Area", options: [{ value: "county", label: "Tuscarawas County" }, { value: OUTSIDE_COUNTY, label: OUTSIDE_COUNTY_LABEL }] }]} />

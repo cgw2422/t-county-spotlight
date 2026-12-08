@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     Promise.all([db.organization.count({ where: { status: "PENDING", deletedAt: null } }), db.organizationClaim.count({ where: { status: "PENDING" } })]).then(([o, c]) => o + c),
   ]);
   const garageSales = await db.garageSale.count({ where: { status: "PENDING" } });
+  const eventImports = await db.eventImportItem.count({ where: { status: "PENDING" } });
   const suggestions = await db.communitySuggestion.count({ where: { status: "PENDING" } });
   // New "Recommend a Business" submissions awaiting review (own badge; not part of the submissions queue).
   const businessLeads = await db.businessLead.count({ where: { status: "NEW" } });
@@ -35,7 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       siteName={settings.siteName}
       logoUrl={brand.logoWhiteSmall}
       logoOnDark
-      counts={{ applications, events, specials, updates, articles, jobs, organizations, submissions, garageSales, suggestions, businessLeads }}
+      counts={{ applications, events, eventImports, specials, updates, articles, jobs, organizations, submissions, garageSales, suggestions, businessLeads }}
     >
       {children}
       <Toaster />

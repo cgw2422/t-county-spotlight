@@ -17,8 +17,11 @@ export async function lockBusinessRow(tx: Tx, businessId: string) {
 
 // ───────────── Events ─────────────
 
-/** Events that count toward a listing's limit: every non-removed event (past, pending, draft, rejected, published). */
-export const countedEventWhere = (businessId: string) => ({ businessId, deletedAt: null });
+/**
+ * Events that count toward a listing's limit: every non-removed event (past, pending, draft, rejected, published),
+ * except community events staff added through the event importer (importedAt set), which never use a slot.
+ */
+export const countedEventWhere = (businessId: string) => ({ businessId, deletedAt: null, importedAt: null });
 
 export function countListingEvents(businessId: string) {
   return db.event.count({ where: countedEventWhere(businessId) });
