@@ -11,6 +11,7 @@ import type { Business } from "@/generated/prisma/client";
 import { GoogleListingAdminCard } from "@/components/business/google-listing-admin-card";
 import { saveBusiness } from "./actions";
 import type { BusinessSpotlightArticle } from "@/lib/spotlights";
+import { HOMEPAGE_MODE_OPTIONS, type EligibilityCheck } from "@/lib/homepage-featured-shared";
 
 const SOCIALS = [
   { key: "facebook", label: "Facebook" }, { key: "instagram", label: "Instagram" }, { key: "x", label: "X (Twitter)" },
@@ -51,11 +52,43 @@ function SpotlightPanel({ articles }: { articles: BusinessSpotlightArticle[] }) 
   );
 }
 
-export function BusinessForm({ b, categories, selectedCategoryIds = [], spotlightArticles = [], initial }: {
+/** "Homepage Featured Eligibility": each requirement for Featured Local Businesses, with the admin override. */
+function HomepageCard({ mode, checks }: { mode: string; checks: EligibilityCheck[] | null }) {
+  const eligible = mode !== "excluded" && !!checks && checks.every((c) => c.ok);
+  return (
+    <Card title="Homepage featuring" description="Only the homepage's Featured Local Businesses section. The listing stays in the directory, search, categories, communities and the Dining Guide either way.">
+      <div className="space-y-3" data-testid="homepage-featuring">
+        {checks && (
+          <div>
+            <p className="text-sm font-semibold">Homepage Featured Eligibility: <span className={eligible ? "text-emerald-700" : "text-slate-600"}>{mode === "excluded" ? "Excluded" : eligible ? "Eligible" : "Not eligible yet"}</span></p>
+            <ul className="mt-1 space-y-0.5 text-xs">
+              {checks.map((c) => <li key={c.key} className={c.ok ? "text-emerald-700" : "text-slate-500"}>{c.ok ? "✓" : "✗"} {c.label}</li>)}
+            </ul>
+          </div>
+        )}
+        <fieldset>
+          <legend className="label">Homepage setting</legend>
+          <div className="space-y-1.5">
+            {HOMEPAGE_MODE_OPTIONS.map((o) => (
+              <label key={o.value} className="flex items-start gap-2 text-sm">
+                <input type="radio" name="homepageFeature" value={o.value} defaultChecked={mode === o.value} className="mt-1 h-4 w-4" />
+                <span><span className="font-medium">{o.label}</span><span className="block text-xs text-slate-500">{o.help}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    </Card>
+  );
+}
+
+export function BusinessForm({ b, categories, selectedCategoryIds = [], spotlightArticles = [], initial, homepageChecks = null }: {
   b: (Business & { categoryIds?: string[] }) | null; categories: { id: string; name: string }[]; selectedCategoryIds?: string[];
   spotlightArticles?: BusinessSpotlightArticle[];
   /** New listing prefilled from a resident recommendation (Admin → Business recommendations). Starts as a draft. */
   initial?: { leadId: string; name: string; city: string | null; website: string | null };
+  /** Current homepage eligibility checks (existing listings). */
+  homepageChecks?: EligibilityCheck[] | null;
 }) {
   const socials = (b?.socials ?? {}) as Record<string, string>;
   const imported = !!b?.wpId;
@@ -118,7 +151,7 @@ export function BusinessForm({ b, categories, selectedCategoryIds = [], spotligh
         <Card title="Visibility">
           <div className="space-y-2">
             <SelectField name="status" label="Status" defaultValue={b?.status ?? (initial ? "DRAFT" : "PUBLISHED")} options={BUSINESS_STATUS_OPTIONS} />
-            <Checkbox name="isFeatured" label="Featured business" defaultChecked={b?.isFeatured} help="Eligible for featured directory spots." />
+            <Checkbox name="isFeatured" label="Featured business" defaultChecked={b?.isFeatured} help="Listed first in the directory. Doesn't put it on the homepage; see Homepage featuring." />
           </div>
           <div className="mt-3"><SpotlightPanel articles={spotlightArticles} /></div>
           <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4">
@@ -126,6 +159,7 @@ export function BusinessForm({ b, categories, selectedCategoryIds = [], spotligh
             <div className="text-center"><DirtyIndicator /></div>
           </div>
         </Card>
+        <HomepageCard mode={b?.homepageFeature ?? "auto"} checks={homepageChecks} />
         <Card title="Food truck" description="Food trucks get a schedule and appear on /food-trucks/. Not a Premium feature.">
           <div className="space-y-3">
             <Checkbox name="isFoodTruck" label="This listing is a food truck" defaultChecked={b?.isFoodTruck} help="Owners can then manage stops from their dashboard." />

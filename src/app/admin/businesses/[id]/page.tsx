@@ -14,6 +14,7 @@ import { SearchSelect } from "@/components/admin/search-select";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { SelectField, TextField } from "@/components/admin/form-field";
 import { BusinessForm } from "../business-form";
+import { homepageEligibilityFor } from "@/lib/homepage-featured";
 import { ListingAccessPanel } from "@/components/admin/listing-access-panel";
 import { listingAccessRows } from "@/lib/listing-access";
 import { getBusinessEntitlements } from "@/lib/entitlements";
@@ -44,6 +45,7 @@ export default async function EditBusinessPage({ params, searchParams }: { param
     },
   });
   if (!b) notFound();
+  const homepage = await homepageEligibilityFor(b.id);
   const [categories, plans, accessRows, { entitlements }, offerings, eventCount, spotlightArticles] = await Promise.all([
     db.businessCategory.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     isAdmin ? db.membershipPlan.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, isActive: true } }) : [],
@@ -92,7 +94,7 @@ export default async function EditBusinessPage({ params, searchParams }: { param
       </div>
       <ClientTabs
         tabs={[
-          { id: "details", label: "Details", content: <BusinessForm b={b} categories={categories} selectedCategoryIds={b.categories.map((c) => c.id)} spotlightArticles={spotlightArticles} /> },
+          { id: "details", label: "Details", content: <BusinessForm b={b} homepageChecks={homepage?.checks ?? null} categories={categories} selectedCategoryIds={b.categories.map((c) => c.id)} spotlightArticles={spotlightArticles} /> },
           {
             id: "photos", label: "Photos", badge: b.photos.length,
             content: (

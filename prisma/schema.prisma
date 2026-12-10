@@ -160,6 +160,11 @@ model Business {
   hours          Json?         // [{ day: "Mon", open: "09:00", close: "17:00", closed: false }]
   status         PublishStatus @default(PUBLISHED)
   isFeatured     Boolean       @default(false)
+  /// Homepage "Featured Local Businesses" control (only that section): auto = shown when eligible (claimed + complete
+  /// profile); approved = admin-approved (counts as claimed, still needs a complete profile); featured = admin chose to
+  /// feature it (shown first when complete); excluded = never on the homepage. Imported listings stay "auto", so they are
+  /// not eligible until claimed or approved. See src/lib/homepage-featured.ts.
+  homepageFeature String       @default("auto")
   isSpotlighted  Boolean       @default(false) // editorial spotlight (never implied by payment)
   /// Community recommendations (thumbs-up from signed-in members). Cached count, kept in sync in the same
   /// transaction as BusinessRecommendation writes; never editable by owners or staff, never affected by membership.

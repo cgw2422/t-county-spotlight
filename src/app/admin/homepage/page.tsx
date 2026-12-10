@@ -27,7 +27,7 @@ const PICK: Record<string, { type: LookupType; label: string } | undefined> = {
   specials: { type: "promotion", label: "Pinned specials" },
 };
 const TYPE_LABEL: Record<string, string> = {
-  hero: "Hero banner", explore: "Explore categories grid", today: "Today and tonight's events (hidden when none)", weekend: "Upcoming Events (next 3–4 events, soonest first; Today and This Weekend links)", events: "Retired — merged into Upcoming Events (no longer shown on the homepage)", businesses: "Featured businesses",
+  hero: "Hero banner", explore: "Explore categories grid", today: "Today and tonight's events (hidden when none)", weekend: "Upcoming Events (next 3–4 events, soonest first; Today and This Weekend links)", events: "Retired — merged into Upcoming Events (no longer shown on the homepage)", businesses: "Featured Local Businesses (eligible listings only: claimed or admin-approved, with a cover photo, About text and contact info; pinned ones must be eligible too)",
   spotlights: "Business spotlights", specials: "Local specials", things_to_do: "Things to do", announcements: "Announcements", cta: "Call to action", banner: "Banner", community_pulse: "Community Pulse (recent entries)", new_coming_soon: "New & Coming Soon (openings; each leaves after its homepage date)",
   join: "Free account invitation (signed-in members see a small “Go to My T County” link)", newsletter: "My T County signup (bottom)", gives: "T County Gives", food_trucks: "Food trucks (shown only when a stop is scheduled in the next 7 days)", garage_sales: "Garage sales (shown only when a sale is listed in the next 7 days)",
   seasonal: "Around T County This Season (seasonal picks; hidden unless a seasonal theme is on and there are real items — set up in Seasonal themes)",

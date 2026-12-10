@@ -68,13 +68,7 @@ export async function getArticlesForSection(kind: Prisma.ArticleWhereInput, feat
   return pinFirst(featured, rest, featuredIds, limit);
 }
 
-export async function getFeaturedBusinesses(featuredIds: string[], limit: number) {
-  const [featured, rest] = await Promise.all([
-    featuredIds.length ? db.business.findMany({ where: publicBusinessWhere({ id: { in: featuredIds } }), select: businessCardSelect() }) : [],
-    db.business.findMany({ where: publicBusinessWhere(), orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }], take: limit, select: businessCardSelect() }),
-  ]);
-  return pinFirst(featured, rest, featuredIds, limit);
-}
+// Homepage "Featured Local Businesses" lives in ./homepage-featured.ts (eligibility rules; other pages are unaffected).
 
 /**
  * Directory "Most recommended" sort: strictly recommendationCount desc, then name — membership,

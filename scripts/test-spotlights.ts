@@ -20,13 +20,14 @@ async function t(name: string, fn: () => Promise<void> | void) { await fn(); n++
 
 async function main() {
   const { db } = await import("../src/lib/db");
-  const { businessCardSelect, getFeaturedBusinesses } = await import("../src/lib/queries");
+  const { businessCardSelect } = await import("../src/lib/queries");
   const { spotlightArticlesSelect, spotlightFrom, hasPublishedSpotlightWhere, getBusinessSpotlightArticles } = await import("../src/lib/spotlights");
 
   const cleanup = async () => {
     await db.placement.deleteMany({ where: { title: { startsWith: "TEST " } } });
     await db.article.deleteMany({ where: { slug: { startsWith: P } } });
     await db.business.deleteMany({ where: { slug: { startsWith: P } } });
+    await db.user.deleteMany({ where: { email: { startsWith: P } } });
   };
   await cleanup();
 
@@ -111,38 +112,40 @@ async function main() {
       assert.deepEqual(rows.map((r) => [r.title, r.live]), [["TEST admin-live", true], ["TEST admin-draft", false]]);
     });
 
-    console.log("Featured Local Businesses ordering");
-    await t("pinned → isFeatured → others (updatedAt desc); spotlight articles and isSpotlighted have no effect", async () => {
-      // Only TEST businesses exist in this local DB, so assert the relative order of ours.
-      const plain1 = await biz("ord-plain-1");
-      const featured = await biz("ord-featured", { isFeatured: true });
-      const spotted = await biz("ord-spotlighted", { isSpotlighted: true });
-      await article("ord-spot-story", spotted.id);
-      const pinned = await biz("ord-pinned");
-      const plain2 = await biz("ord-plain-2");
-      // Make updatedAt order explicit: plain2 newest, then spotted, then plain1.
-      await db.business.update({ where: { id: plain1.id }, data: { updatedAt: new Date(now - 3 * day) } });
-      await db.business.update({ where: { id: spotted.id }, data: { updatedAt: new Date(now - 2 * day) } });
-      await db.business.update({ where: { id: plain2.id }, data: { updatedAt: new Date(now - 1 * day) } });
-      // A sponsored placement must not change the featured section.
-      await db.placement.create({ data: { businessId: plain1.id, slot: "homepage_featured", title: "TEST sponsored", isActive: true, startsAt: new Date(now - day) } });
-      const ids = [pinned.id, featured.id, plain1.id, plain2.id, spotted.id];
-      const total = await db.business.count({ where: { status: "PUBLISHED", deletedAt: null } });
-      const list = await getFeaturedBusinesses([pinned.id], total + 5);
-      const order = list.map((b) => b.id).filter((id) => ids.includes(id));
-      assert.equal(list[0].id, pinned.id, "pinned first");
-      assert.deepEqual(order, [pinned.id, featured.id, plain2.id, spotted.id, plain1.id]);
-      // every isFeatured business precedes every non-featured one (after the pinned)
-      const flags = await db.business.findMany({ where: { id: { in: list.map((b) => b.id) } }, select: { id: true, isFeatured: true } });
-      const isF = new Map(flags.map((f) => [f.id, f.isFeatured]));
-      const rest = list.slice(1).map((b) => isF.get(b.id));
-      assert.ok(rest.indexOf(false) === -1 || !rest.slice(rest.indexOf(false)).includes(true), "featured before others");
+    console.log("Featured Local Businesses (homepage eligibility)");
+    await t("only complete, claimed or approved listings; admin pins first; spotlight and sponsored placements have no effect", async () => {
+      const owner = await db.user.create({ data: { email: `${P}owner@example.com`, name: "TEST owner" } });
+      const full = { coverUrl: "/media/test-cover.jpg", description: "<p>" + "A complete about section for this local business. ".repeat(2) + "</p>", phone: "(330) 555-0100" };
+      const claimed = (slug: string, extra: Record<string, unknown> = {}) => biz(slug, { ...full, owners: { create: { userId: owner.id } }, ...extra });
+      const a = await claimed("hp-claimed-a");
+      const spotted = await claimed("hp-spotlighted", { isSpotlighted: true });
+      await article("hp-spot-story", spotted.id);
+      const approved = await biz("hp-approved-unclaimed", { ...full, homepageFeature: "approved" });
+      const pinned = await claimed("hp-pinned");
+      const imported = await biz("hp-imported-unclaimed", { ...full, wpMeta: { import: { source: "Google Maps (via Apify)", ownership: "unclaimed" } } });
+      const noCover = await claimed("hp-no-cover", { coverUrl: null });
+      const placeholder = await claimed("hp-placeholder", { coverUrl: "/media/placeholder-cover.png" });
+      const noAbout = await claimed("hp-no-about", { description: "<p>Hi</p>" });
+      const noContact = await claimed("hp-no-contact", { phone: null });
+      const excluded = await claimed("hp-excluded", { homepageFeature: "excluded" });
+      const legacyFeatured = await biz("hp-legacy-isfeatured", { ...full, isFeatured: true });
+      await db.placement.create({ data: { businessId: imported.id, slot: "homepage_featured", title: "TEST sponsored", isActive: true, startsAt: new Date(now - day) } });
+      const { getHomepageFeaturedBusinesses } = await import("../src/lib/homepage-featured");
+      const list = await getHomepageFeaturedBusinesses([pinned.id], 50);
+      const ids = list.map((b) => b.id);
+      assert.equal(ids[0], pinned.id, "pinned first");
+      for (const ok of [a.id, spotted.id, approved.id]) assert.ok(ids.includes(ok), "eligible listing shown");
+      for (const bad of [imported.id, noCover.id, placeholder.id, noAbout.id, noContact.id, excluded.id, legacyFeatured.id]) assert.ok(!ids.includes(bad), "ineligible listing never shown");
+      // Not hidden anywhere else: still published.
+      assert.equal((await db.business.findUniqueOrThrow({ where: { id: imported.id } })).status, "PUBLISHED");
     });
-    await t("limit respected; pinned unpublished business is skipped", async () => {
+    await t("limit respected; pinned unpublished or incomplete business is skipped (fewer cards, never filler)", async () => {
       const hidden = await biz("ord-hidden", { status: "DRAFT" });
-      const list = await getFeaturedBusinesses([hidden.id], 2);
-      assert.equal(list.length, 2);
-      assert.ok(!list.some((b) => b.id === hidden.id));
+      const incomplete = await biz("ord-incomplete");
+      const { getHomepageFeaturedBusinesses } = await import("../src/lib/homepage-featured");
+      const list = await getHomepageFeaturedBusinesses([hidden.id, incomplete.id], 2);
+      assert.ok(list.length <= 2);
+      assert.ok(!list.some((b) => b.id === hidden.id || b.id === incomplete.id));
     });
     await t("homepage businesses section no longer reads placements (source check)", () => {
       const src = readFileSync(path.join(__dirname, "../src/app/(site)/page.tsx"), "utf8");

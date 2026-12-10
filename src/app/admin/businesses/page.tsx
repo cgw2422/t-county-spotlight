@@ -23,6 +23,7 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const q = spGet(sp, "q"), status = spGet(sp, "status"), category = spGet(sp, "category"), city = spGet(sp, "city");
   const advertising = spGet(sp, "advertising"); // "yes" = interested in advertising & sponsorship information
+  const homepage = spGet(sp, "homepage"); // homepage featuring setting (approved | featured | excluded | auto)
   const { page, take, skip, perPage } = pageParams(sp);
   const deleted = status === "deleted";
   const where: Prisma.BusinessWhereInput = {
@@ -31,13 +32,14 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { address: { contains: q, mode: "insensitive" } }] } : {}),
     ...(category ? { categories: { some: { id: category } } } : {}),
     ...(city ? { city } : {}),
+    ...(["auto", "approved", "featured", "excluded"].includes(homepage) ? { homepageFeature: homepage } : {}),
     ...(advertising === "yes" ? { advertisingInterest: true } : advertising === "no" ? { advertisingInterest: false } : {}),
   };
   const [rows, total, categories, cities, interested] = await Promise.all([
     db.business.findMany({
       where, skip, take, orderBy: { name: "asc" },
       select: {
-        id: true, name: true, slug: true, city: true, status: true, logoUrl: true, isFeatured: true, updatedAt: true, wpId: true, advertisingInterest: true,
+        id: true, name: true, slug: true, city: true, status: true, logoUrl: true, isFeatured: true, homepageFeature: true, updatedAt: true, wpId: true, advertisingInterest: true,
         // Spotlight = linked to a published Business Spotlight article (derived, not a flag).
         articles: { where: { article: publishedSpotlightArticleWhere() }, select: { articleId: true }, take: 1 },
         categories: { select: { name: true } }, _count: { select: { owners: true } },
@@ -65,13 +67,14 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
             { name: "status", label: "Status", options: [...["PUBLISHED", "DRAFT", "PENDING", "SUSPENDED", "ARCHIVED"].map((s) => ({ value: s, label: s[0] + s.slice(1).toLowerCase() })), { value: "deleted", label: "Deleted" }] },
             { name: "category", label: "Category", options: categories.map((c) => ({ value: c.id, label: c.name })) },
             { name: "city", label: "City", options: cityOptions.map((c) => ({ value: c, label: c })) },
+            { name: "homepage", label: "Homepage featuring", options: [{ value: "featured", label: "Manually featured" }, { value: "approved", label: "Approved" }, { value: "excluded", label: "Excluded" }, { value: "auto", label: "Automatic" }] },
             { name: "advertising", label: "Advertising interest", options: [{ value: "yes", label: "Interested" }, { value: "no", label: "Not interested" }] },
           ]}
         />
         <DataTable
           rows={rows}
           rowKey={(r) => r.id}
-          empty={<EmptyState icon={Store} title={q || status || category || city || advertising ? "No businesses match your filters" : "No businesses yet"}>{!q && !status && <Link href="/admin/businesses/new/" className="font-semibold text-brand-700">Add the first business</Link>}</EmptyState>}
+          empty={<EmptyState icon={Store} title={q || status || category || city || advertising || homepage ? "No businesses match your filters" : "No businesses yet"}>{!q && !status && <Link href="/admin/businesses/new/" className="font-semibold text-brand-700">Add the first business</Link>}</EmptyState>}
           columns={[
             {
               header: "Business", primary: true, className: "min-w-[240px]",
@@ -87,6 +90,9 @@ export default async function BusinessesPage({ searchParams }: { searchParams: P
                       {r.articles.length > 0 && <span className="badge-blue">Spotlight</span>}
                       {r.isFeatured && <span className="badge-orange">Featured</span>}
                       {r.advertisingInterest && <span className="badge-blue" title="Wants information about advertising & sponsorship">Ad interest</span>}
+                      {r.homepageFeature === "featured" && <span className="badge-green" title="Manually featured on the homepage (when the profile is complete)">Homepage</span>}
+                      {r.homepageFeature === "approved" && <span className="badge-green" title="Approved for homepage featuring">Homepage approved</span>}
+                      {r.homepageFeature === "excluded" && <span className="badge-gray" title="Never shown in Featured Local Businesses">No homepage</span>}
                       {r.wpId && <span className="badge-gray">Imported</span>}
                     </div>
                   </div>

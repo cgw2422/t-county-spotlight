@@ -11,7 +11,8 @@ import { getRequestFestive, getSeasonalHero } from "@/lib/seasonal-theme";
 import { ChristmasPromo } from "@/components/festive/christmas-promo";
 import { FestiveDivider } from "@/components/festive/decorations";
 import { SeasonalSection } from "@/components/home/seasonal-section";
-import { getActivePlacements, getActiveSpecials, getArticlesForSection, getFeaturedBusinesses } from "@/lib/queries";
+import { getActivePlacements, getActiveSpecials, getArticlesForSection } from "@/lib/queries";
+import { getHomepageFeaturedBusinesses } from "@/lib/homepage-featured";
 import { getHomeAvailability, getUpcomingEventsForHome, sectionSubtitle, sectionTitle, type HomeAvailability } from "@/lib/home-feed";
 import { UpcomingEventsSection } from "@/components/home/upcoming-events-section";
 import { Hero } from "@/components/home/hero";
@@ -100,8 +101,9 @@ async function renderSection(s: Section, ctx: HomeContext) {
       // Retired: merged into Upcoming Events (type "weekend"). The row is kept so nothing breaks; it renders nothing.
       return null;
     case "businesses": {
-      // Featured Local Businesses: admin-pinned → isFeatured → other published listings. No sponsored placements here.
-      const list = await getFeaturedBusinesses(s.featuredIds, s.limit);
+      // Featured Local Businesses: only eligible listings (claimed or admin-approved, complete profile). Admin picks first,
+      // then premium, then free, rotated, with a per-category limit. Fewer cards rather than incomplete ones.
+      const list = await getHomepageFeaturedBusinesses(s.featuredIds, s.limit);
       if (!list.length) {
         return (
           <section key={s.id} className="container-page py-10">
