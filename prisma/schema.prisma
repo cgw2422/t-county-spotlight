@@ -213,6 +213,10 @@ model Business {
   offeringSections BusinessOfferingSection[]
   foodTruckStops FoodTruckStop[]
   applications  BusinessApplication[]
+  /// Restaurant-specific data for the T County Dining Guide (one per business; the Business stays the primary record)
+  dining        DiningProfile?
+  diningCandidates DiningImportCandidate[]
+  diningSubmissions DiningSubmission[]
 
   @@unique([wpType, wpId])
   @@index([status, deletedAt])
@@ -576,7 +580,45 @@ model Promotion {
 
   redemptions PromotionRedemption[]
 
+  // ── Dining Guide fields (null diningCategory = an ordinary special). Reusable by future guides. ──
+  /// kids_eat_free | kids_discount | daily_special | happy_hour | deal
+  diningCategory      String?
+  /// Kids offers: true = completely free, false = discounted
+  isFree              Boolean?
+  /// e.g. "$2.99 kids meals", "Half-price wings"
+  priceText           String?
+  /// true = repeats on daysOfWeek between startsAt and endsAt; false = one-time (valid every day in its date range)
+  recurring           Boolean  @default(false)
+  /// Mon..Sun (empty on a recurring offer = every day)
+  daysOfWeek          String[] @default([])
+  /// "HH:MM" local time (America/New_York); null = whenever the restaurant is open
+  startTime           String?
+  endTime             String?
+  minAge              Int?
+  maxAge              Int?
+  adultPurchaseRequired Boolean?
+  /// e.g. "with each adult entrée purchase"
+  adultPurchaseNote   String?
+  kidsPerAdult        Int?
+  /// any | dine_in_only | takeout_only
+  serviceRestriction  String?
+  /// Dates the offer is not valid, "YYYY-MM-DD"
+  excludedDates       String[] @default([])
+  holidayExclusions   String?
+  sourceUrl           String?
+  /// owner | staff | research | public_suggestion | import
+  sourceType          String?
+  lastVerifiedAt      DateTime?
+  /// website | facebook | menu | phone_call | in_person | owner_confirmed | owner_submitted | email
+  verificationMethod  String?
+  /// unverified | verified | needs_reverification | disputed
+  verificationStatus  String   @default("unverified")
+  /// Days until a recurring offer must be verified again (null = the guide default)
+  reverifyDays        Int?
+  reports             DiningReport[]
+
   @@index([status, startsAt, endsAt])
+  @@index([diningCategory, status])
 }
 
 model PromotionRedemption {
@@ -2547,4 +2589,167 @@ model EventImportItem {
   @@index([batchId])
   @@index([externalId])
   @@index([sourceUrl])
+}
+
+// ───────────────────────────── T County Dining Guide ─────────────────────────────
+
+/** Restaurant-specific data attached to an existing Business (never a separate public profile). */
+model DiningProfile {
+  id                 String   @id @default(cuid())
+  businessId         String   @unique
+  business           Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  /// Cuisine slugs (see src/lib/dining/cuisines.ts); other slugs are allowed and listed automatically
+  cuisines           String[] @default([])
+  /// sit_down | fast_casual | fast_food | diner | cafe | bakery | dessert | bar_grill | pizzeria | food_stand | buffet | other
+  restaurantType     String?
+  /// 1 = budget-friendly, 2 = moderate, 3 = higher-end (null = unknown)
+  priceLevel         Int?
+  /// Meals served: breakfast | brunch | lunch | dinner | dessert
+  meals              String[] @default([])
+  dineIn             Boolean?
+  takeout            Boolean?
+  delivery           Boolean?
+  outdoorSeating     Boolean?
+  familyFriendly     Boolean?
+  dateNight          Boolean?
+  quickBite          Boolean?
+  /// true = locally owned, false = chain or franchise, null = unknown
+  locallyOwned       Boolean?
+  chainName          String?
+  /// Short guide description (falls back to the business tagline)
+  summary            String?
+  popularItems       String[] @default([])
+  /// Regular + holiday/special hours (version 1 schedule; see src/lib/dining/hours.ts)
+  schedule           Json?
+  hoursSource        String?
+  hoursVerifiedAt    DateTime?
+  /// operational | temporarily_closed | permanently_closed | unknown
+  operatingStatus    String   @default("unknown")
+  closureNote        String?
+  reopensOn          String?
+  /// Staff switch: false keeps the restaurant out of "Where Should We Eat?" (still listed elsewhere)
+  pickerEligible     Boolean  @default(true)
+  pickerNote         String?
+  /// Physical location check: inside | border | outside | unknown
+  countyCheck        String   @default("unknown")
+  countyCheckNote    String?
+  /// [{ label, url, at }]
+  sources            Json?
+  /// unverified | verified | needs_review
+  verificationStatus String   @default("unverified")
+  lastVerifiedAt     DateTime?
+  /// Open data conflicts waiting for staff: [{ field, current, incoming, source, at }]
+  conflicts          Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([operatingStatus, pickerEligible])
+}
+
+/** One discovery/import run (Apify, CSV or JSON). Paid runs need an admin's approval of the estimate first. */
+model DiningImportRun {
+  id                 String   @id @default(cuid())
+  /// apify | csv | json | refresh
+  method             String
+  /// draft | awaiting_approval | running | staged | failed | canceled
+  status             String   @default("draft")
+  label              String?
+  /// { mode, communities, searchTerms, maxPerSearch, scrapeDetails, ... }
+  params             Json?
+  estimatedCostCents Int?
+  actualCostCents    Int?
+  apifyRunId         String?
+  apifyDatasetId     String?
+  fileName           String?
+  error              String?
+  totalFound         Int      @default(0)
+  staged             Int      @default(0)
+  skipped            Int      @default(0)
+  /// Skipped rows and why (closed, outside the county, not a restaurant, below threshold…)
+  log                Json?
+  createdById        String?
+  approvedById       String?
+  approvedAt         DateTime?
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  candidates DiningImportCandidate[]
+
+  @@index([status, createdAt])
+}
+
+/** A restaurant found by an import, waiting for staff review. Nothing becomes public until approved. */
+model DiningImportCandidate {
+  id            String   @id @default(cuid())
+  runId         String
+  run           DiningImportRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  /// pending | approved | merged | rejected
+  status        String   @default("pending")
+  /// new | match | possible_match
+  matchType     String   @default("new")
+  businessId    String?
+  business      Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  matchReason   String?
+  name          String
+  community     String?
+  googlePlaceId String?
+  /// Normalized restaurant record (see src/lib/dining/import-normalize.ts)
+  data          Json
+  /// Rating and review count are kept only here, for the import threshold; never shown publicly
+  rating        Float?
+  reviewCount   Int?
+  flags         String[] @default([])
+  conflicts     Json?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([googlePlaceId])
+}
+
+/** Suggestions from the public and owners: missing restaurants, Kids Eat Free offers, specials, hours/info corrections. */
+model DiningSubmission {
+  id          String   @id @default(cuid())
+  /// restaurant | kids_eat_free | special | hours | info
+  kind        String
+  businessId  String?
+  business    Business? @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  restaurantName String?
+  community   String?
+  details     String
+  sourceUrl   String?
+  /// Private; only for follow-up questions
+  name        String?
+  email       String?
+  userId      String?
+  /// public | owner
+  origin      String   @default("public")
+  /// open | accepted | declined
+  status      String   @default("open")
+  resolvedById String?
+  resolvedAt  DateTime?
+  staffNote   String?
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+/** "Report incorrect information" on a promotion. */
+model DiningReport {
+  id          String    @id @default(cuid())
+  promotionId String
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  message     String
+  email       String?
+  /// open | resolved
+  status      String    @default("open")
+  resolvedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, createdAt])
 }

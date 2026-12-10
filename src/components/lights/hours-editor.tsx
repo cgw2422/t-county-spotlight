@@ -16,6 +16,8 @@ type Props = {
   season: number;
   /** Public form: starts with one "every night" choice; details tucked away. */
   simple?: boolean;
+  /** "restaurant": opening-hours wording, restaurant holidays, an "Open 24 hours" fill and no weather notice. */
+  variant?: "lights" | "restaurant";
 };
 
 const input = "input w-full min-w-0 px-1.5 sm:px-2";
@@ -25,7 +27,11 @@ const input = "input w-full min-w-0 px-1.5 sm:px-2";
  * hours with closed / unknown, several time periods a day, hours past midnight, copy to other days, quick fills,
  * special dates (Christmas Eve, Christmas Day…) and a weather notice. Stored as JSON in a hidden input.
  */
-export function LightHoursEditor({ name, defaultValue, season, simple = false }: Props) {
+export function LightHoursEditor({ name, defaultValue, season, simple = false, variant = "lights" }: Props) {
+  const rest = variant === "restaurant";
+  const W = rest
+    ? { on: "Open", from: "opens at", to: "closes at", past: "Past midnight (closes the next morning)", that: "Hours that day" }
+    : { on: "Lights on", from: "on from", to: "off at", past: "Past midnight (off the next morning)", that: "Lights that day" };
   const [s, setS] = useState<LightSchedule>(() => defaultValue ?? emptySchedule());
   const known = s.days.some((d) => d.status !== "unknown") || s.special.length > 0;
   const [mode, setMode] = useState<"set" | "unknown">(known ? "set" : "unknown");
@@ -56,11 +62,11 @@ export function LightHoursEditor({ name, defaultValue, season, simple = false }:
     <div className="space-y-1.5">
       {periods.map((p, i) => (
         <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5">
-          <input type="time" aria-label={`${label} on from`} className={input} value={p.open} onChange={(e) => onChange(periods.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)))} />
+          <input type="time" aria-label={`${label} ${W.from}`} className={input} value={p.open} onChange={(e) => onChange(periods.map((x, j) => (j === i ? { ...x, open: e.target.value } : x)))} />
           <span className="text-slate-400">–</span>
-          <input type="time" aria-label={`${label} off at`} className={input} value={p.close} onChange={(e) => onChange(periods.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)))} />
+          <input type="time" aria-label={`${label} ${W.to}`} className={input} value={p.close} onChange={(e) => onChange(periods.map((x, j) => (j === i ? { ...x, close: e.target.value } : x)))} />
           {periods.length > 1 ? <button type="button" onClick={() => onChange(periods.filter((_, j) => j !== i))} className="grid h-9 w-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100" aria-label={`Remove ${label} time ${i + 1}`}><Trash2 className="h-4 w-4" /></button> : <span className="w-9" />}
-          {p.open && p.close && pastMidnight(p) && <span className="col-span-4 flex items-center gap-1 text-xs text-navy-700"><Moon className="h-3.5 w-3.5" /> Past midnight (off the next morning)</span>}
+          {p.open && p.close && pastMidnight(p) && <span className="col-span-4 flex items-center gap-1 text-xs text-navy-700"><Moon className="h-3.5 w-3.5" /> {W.past}</span>}
         </div>
       ))}
       {periods.length < MAX_PERIODS && <button type="button" onClick={() => onChange([...periods, { open: "", close: "" }])} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><Plus className="h-3.5 w-3.5" /> Add another time</button>}
@@ -82,16 +88,17 @@ export function LightHoursEditor({ name, defaultValue, season, simple = false }:
       {mode === "set" && (
         <>
           <div className="rounded-xl border border-slate-200 p-3">
-            <p className="text-sm font-semibold text-slate-800">Lights on</p>
+            <p className="text-sm font-semibold text-slate-800">{W.on}</p>
             <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
-              <input type="time" aria-label="Lights on from" className={input} value={quick.open} onChange={(e) => setQuick((q) => ({ ...q, open: e.target.value }))} data-testid="quick-open" />
+              <input type="time" aria-label={rest ? "Opens at" : "Lights on from"} className={input} value={quick.open} onChange={(e) => setQuick((q) => ({ ...q, open: e.target.value }))} data-testid="quick-open" />
               <span className="text-slate-400">–</span>
-              <input type="time" aria-label="Lights off at" className={input} value={quick.close} onChange={(e) => setQuick((q) => ({ ...q, close: e.target.value }))} data-testid="quick-close" />
+              <input type="time" aria-label={rest ? "Closes at" : "Lights off at"} className={input} value={quick.close} onChange={(e) => setQuick((q) => ({ ...q, close: e.target.value }))} data-testid="quick-close" />
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" onClick={() => applyQuick(EDIT_ORDER)} className="btn-secondary btn-sm" data-testid="quick-every-day">Every day</button>
               <button type="button" onClick={() => applyQuick(WEEKDAYS)} className="btn-secondary btn-sm">Weekdays (Mon–Fri)</button>
               <button type="button" onClick={() => applyQuick(WEEKEND)} className="btn-secondary btn-sm">Weekends (Sat–Sun)</button>
+              {rest && <button type="button" onClick={() => { setMode("set"); applyTo(EDIT_ORDER, { status: "open", periods: [{ open: "00:00", close: "23:59" }] }); }} className="btn-secondary btn-sm" data-testid="quick-24h">Open 24 hours</button>}
             </div>
             {simple && !byDay && <button type="button" onClick={() => setByDay(true)} className="mt-2 text-sm font-semibold text-brand-700 underline" data-testid="hours-by-day">Different hours on some days?</button>}
           </div>
@@ -104,7 +111,7 @@ export function LightHoursEditor({ name, defaultValue, season, simple = false }:
                     <span className="w-24 text-sm font-semibold text-slate-800">{DAY_NAMES[d.day]}</span>
                     <select aria-label={`${DAY_NAMES[d.day]} status`} className="input w-auto min-w-0 py-1.5 text-sm" value={d.status} data-testid={`day-status-${d.day}`}
                       onChange={(e) => { const st = e.target.value as DayStatus; setDay(d.day, { status: st, periods: st === "open" ? (d.periods.length ? d.periods : [{ ...quick }]) : [] }); }}>
-                      <option value="open">Lights on</option><option value="closed">Closed</option><option value="unknown">Not sure</option>
+                      <option value="open">{W.on}</option><option value="closed">Closed</option><option value="unknown">Not sure</option>
                     </select>
                     <select aria-label={`Copy ${DAY_NAMES[d.day]} to`} className="input ml-auto w-auto min-w-0 py-1.5 text-xs" value=""
                       onChange={(e) => { const v = e.target.value; if (!v) return; applyTo(v === "all" ? EDIT_ORDER : v === "weekdays" ? WEEKDAYS : v === "weekend" ? WEEKEND : [v as DayKey], d); e.target.value = ""; }}>
@@ -122,8 +129,12 @@ export function LightHoursEditor({ name, defaultValue, season, simple = false }:
             <div className="flex flex-wrap items-center gap-2">
               <CalendarX2 className="h-4 w-4 text-slate-500" />
               <span className="text-sm font-semibold text-slate-800">Special hours or closures</span>
-              <button type="button" onClick={() => addSpecial(`${season}-12-24`, "open", "Christmas Eve")} className="btn-ghost btn-sm">+ Christmas Eve</button>
-              <button type="button" onClick={() => addSpecial(`${season}-12-25`, "open", "Christmas Day")} className="btn-ghost btn-sm">+ Christmas Day</button>
+              {rest
+                ? restaurantHolidays(season).map((h) => <button key={h.date} type="button" onClick={() => addSpecial(h.date, "closed", h.name)} className="btn-ghost btn-sm">+ {h.name}</button>)
+                : <>
+                  <button type="button" onClick={() => addSpecial(`${season}-12-24`, "open", "Christmas Eve")} className="btn-ghost btn-sm">+ Christmas Eve</button>
+                  <button type="button" onClick={() => addSpecial(`${season}-12-25`, "open", "Christmas Day")} className="btn-ghost btn-sm">+ Christmas Day</button>
+                </>}
               {!showSpecial && <button type="button" onClick={() => setShowSpecial(true)} className="btn-ghost btn-sm">+ Another date</button>}
             </div>
             {showSpecial && (
@@ -132,7 +143,7 @@ export function LightHoursEditor({ name, defaultValue, season, simple = false }:
                   <li key={i} className="space-y-2 rounded-lg bg-slate-50 p-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <input type="date" aria-label="Date" className="input w-auto py-1.5 text-sm" value={sp.date} onChange={(e) => setSpecial(i, { date: e.target.value })} />
-                      <select aria-label="Lights that day" className="input w-auto py-1.5 text-sm" value={sp.status} onChange={(e) => setSpecial(i, { status: e.target.value as "open" | "closed", periods: e.target.value === "open" ? (sp.periods.length ? sp.periods : [{ ...quick }]) : [] })}>
+                      <select aria-label={W.that} className="input w-auto py-1.5 text-sm" value={sp.status} onChange={(e) => setSpecial(i, { status: e.target.value as "open" | "closed", periods: e.target.value === "open" ? (sp.periods.length ? sp.periods : [{ ...quick }]) : [] })}>
                         <option value="open">Special hours</option><option value="closed">Closed</option>
                       </select>
                       <input aria-label="Note" className="input min-w-0 flex-1 py-1.5 text-sm" placeholder="Note (optional)" maxLength={120} value={sp.note ?? ""} onChange={(e) => setSpecial(i, { note: e.target.value })} />
@@ -141,16 +152,36 @@ export function LightHoursEditor({ name, defaultValue, season, simple = false }:
                     {sp.status === "open" && periodsField(sp.periods.length ? sp.periods : [{ open: "", close: "" }], (p) => setSpecial(i, { periods: p }), sp.note || sp.date)}
                   </li>
                 ))}
-                {s.special.length < MAX_SPECIAL && <li><button type="button" onClick={() => addSpecial(`${season}-12-${String(Math.min(31, 26 + s.special.length)).padStart(2, "0")}`)} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><Copy className="h-3.5 w-3.5" /> Add a date</button></li>}
+                {s.special.length < MAX_SPECIAL && <li><button type="button" onClick={() => addSpecial(rest ? nextFreeDate(s.special) : `${season}-12-${String(Math.min(31, 26 + s.special.length)).padStart(2, "0")}`)} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><Copy className="h-3.5 w-3.5" /> Add a date</button></li>}
               </ul>
             )}
           </div>
         </>
       )}
-      <label className="flex items-start gap-2 text-sm text-slate-700">
+      {!rest && <label className="flex items-start gap-2 text-sm text-slate-700">
         <input type="checkbox" className="mt-0.5 h-4 w-4" checked={s.weatherDependent} onChange={(e) => setS((x) => ({ ...x, weatherDependent: e.target.checked }))} data-testid="weather-dependent" />
         <span>Weather may affect whether the lights are on (high winds, heavy rain or snow)</span>
-      </label>
+      </label>}
     </div>
   );
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Thanksgiving (4th Thursday of November) and the winter holidays, for quick "closed" special dates. */
+function restaurantHolidays(year: number) {
+  const nov1 = new Date(Date.UTC(year, 10, 1));
+  const thanksgiving = new Date(Date.UTC(year, 10, 1 + ((4 - nov1.getUTCDay() + 7) % 7) + 21));
+  return [
+    { date: iso(thanksgiving), name: "Thanksgiving" },
+    { date: `${year}-12-24`, name: "Christmas Eve" },
+    { date: `${year}-12-25`, name: "Christmas Day" },
+    { date: `${year}-12-31`, name: "New Year's Eve" },
+    { date: `${year + 1}-01-01`, name: "New Year's Day" },
+  ];
+}
+function nextFreeDate(special: SpecialDate[]) {
+  const taken = new Set(special.map((x) => x.date));
+  const d = new Date();
+  for (let i = 0; i < 400; i++) { const k = iso(new Date(d.getTime() + i * 86400_000)); if (!taken.has(k)) return k; }
+  return iso(d);
 }
