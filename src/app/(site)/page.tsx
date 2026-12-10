@@ -108,7 +108,7 @@ async function renderSection(s: Section, ctx: HomeContext) {
         return (
           <section key={s.id} className="container-page py-10">
             <SectionHeader title={s.title} subtitle={s.subtitle} />
-            <EmptyState icon={Store} title="The business directory is being built">Own a business in Tuscarawas County? <Link href="/list-your-business/" className="font-semibold text-brand-700">Add your free listing</Link>.</EmptyState>
+            <EmptyState icon={Store} title="Featured businesses are coming soon"><Link href="/businesses/" className="font-semibold text-brand-700">Browse the business directory</Link>, or own a business in Tuscarawas County? <Link href="/list-your-business/" className="font-semibold text-brand-700">Claim or add your free listing</Link>.</EmptyState>
           </section>
         );
       }
