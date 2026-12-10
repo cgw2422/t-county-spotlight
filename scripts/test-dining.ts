@@ -350,6 +350,13 @@ async function main() {
     assert.ok(V.overlapsRange({ start: "22:00", end: "01:00" }, "late"));
   });
 
+  await test("cuisines: blank or symbol-only input is no cuisine (never the slug fallback)", async () => {
+    const SH = await import("@/lib/dining/shared");
+    assert.equal(SH.cuisineSlug(""), ""); assert.equal(SH.cuisineSlug(" & "), "");
+    assert.equal(SH.cuisineSlug("Amish & Homestyle"), "amish-homestyle");
+    assert.equal(Q.readPickBody({ cuisine: "" }, now).query.cuisine, "any");
+  });
+
   // ───────────── database ─────────────
   const { db } = await import("@/lib/db");
   const IS = await import("@/lib/dining/import-server");

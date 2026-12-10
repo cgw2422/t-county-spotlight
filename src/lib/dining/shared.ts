@@ -42,7 +42,8 @@ export const CUISINE_FAMILY: Record<string, string[]> = {
 };
 export const cuisineLabel = (slug: string) =>
   CUISINE_LABEL.get(slug) ?? slug.split("-").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
-export const cuisineSlug = (v: string) => slugify(v.replace(/&/g, " ")).slice(0, 40);
+/** "" for blank or symbol-only input (slugify alone would return its "item" fallback). */
+export const cuisineSlug = (v: string) => (/[a-z0-9]/i.test(v) ? slugify(v.replace(/&/g, " ")).slice(0, 40) : "");
 /** Slugs a picker cuisine choice accepts. */
 export const cuisineMatches = (choice: string) => CUISINE_FAMILY[choice] ?? [choice];
 
