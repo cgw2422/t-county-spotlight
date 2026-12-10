@@ -28,8 +28,8 @@ function pinIcon(L: typeof Leaflet, p: MapPoint, opts: { selected: boolean; stop
 }
 
 /** Displays map: pins (numbered when in the tour), the tour route line, tap a pin to select. */
-export function LightsMap({ points, selectedId, tourIds = [], onSelect, className = "h-[60vh]", fitKey, preview = false }: {
-  points: MapPoint[]; selectedId?: string | null; tourIds?: string[]; onSelect?: (id: string) => void; className?: string; fitKey?: string;
+export function LightsMap({ points, selectedId, tourIds = [], onSelect, className = "h-[60vh]", fitKey, preview = false, label = "Map of Christmas light displays" }: {
+  points: MapPoint[]; label?: string; selectedId?: string | null; tourIds?: string[]; onSelect?: (id: string) => void; className?: string; fitKey?: string;
   /** Small preview on phones: dragging and zooming are off so the page scrolls normally over it. */
   preview?: boolean;
 }) {
@@ -132,7 +132,7 @@ export function LightsMap({ points, selectedId, tourIds = [], onSelect, classNam
     });
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={el} className={`tcl-map relative z-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 ${className}`} role="region" aria-label="Map of Christmas light displays" data-testid="lights-map" />;
+  return <div ref={el} className={`tcl-map relative z-0 w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 ${className}`} role="region" aria-label={label} data-testid="lights-map" />;
 }
 
 /** Admin pin placement: drag the pin or click the map. */

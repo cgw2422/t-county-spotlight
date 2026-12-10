@@ -8,6 +8,7 @@ import { reconcileRecommendationCounts } from "@/lib/recommendations";
 import { maybeSyncBeehiivFromCron } from "@/lib/beehiiv/sync";
 import { runGovWatchCron } from "@/lib/gov-watch/collect";
 import { runSponsorshipCron } from "@/lib/sponsorships/server";
+import { runDiningMaintenance } from "@/lib/dining/server";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +88,13 @@ async function run(req: Request) {
 
   const govWatch = await runGovWatchCron();
   const sponsorships = await runSponsorshipCron(now);
+  let dining: Awaited<ReturnType<typeof runDiningMaintenance>> | { error: string };
+  try {
+    dining = await runDiningMaintenance(now);
+  } catch (e) {
+    console.error("[cron] dining maintenance failed", e);
+    dining = { error: (e as Error).message };
+  }
 
   return NextResponse.json({
     ok: true,
@@ -100,6 +108,7 @@ async function run(req: Request) {
     recommendationCountsFixed,
     govWatch,
     sponsorships,
+    dining,
   });
 }
 

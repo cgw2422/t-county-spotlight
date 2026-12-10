@@ -6,7 +6,7 @@ import {
   LayoutDashboard, FileText, Landmark, Building2, FileStack, Image as ImageIcon, Store, ClipboardList, Tags, Megaphone, Briefcase,
   CalendarDays, CalendarCog, BadgePercent, Home, Sparkles, Menu as MenuIcon, ArrowRightLeft, Users, CreditCard,
   Palette, Leaf, Settings, ScrollText, DatabaseZap, HeartHandshake, Church, HandHelping, Mail, Star, ChevronsLeft, ChevronsRight, X, Menu, ExternalLink, LogOut, ShieldCheck, ChevronDown,
-  MessagesSquare, FileInput, MapPin, Gift, Handshake, LayoutGrid, ListOrdered, BarChart3, Inbox, CalendarClock, Tag, Truck, Compass, MapPinned, Lightbulb, ThumbsUp,
+  MessagesSquare, FileInput, UtensilsCrossed, MapPin, Gift, Handshake, LayoutGrid, ListOrdered, BarChart3, Inbox, CalendarClock, Tag, Truck, Compass, MapPinned, Lightbulb, ThumbsUp,
   type LucideIcon,
 } from "lucide-react";
 import { OhioMark } from "@/components/site/logo";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { signOutAction } from "@/app/admin/_actions/common";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; adminOnly?: boolean; badge?: keyof Counts };
-type Counts = { applications: number; events: number; eventImports?: number; specials: number; updates: number; articles: number; jobs: number; organizations: number; submissions?: number; garageSales?: number; suggestions?: number; businessLeads?: number };
+type Counts = { dining?: number; applications: number; events: number; eventImports?: number; specials: number; updates: number; articles: number; jobs: number; organizations: number; submissions?: number; garageSales?: number; suggestions?: number; businessLeads?: number };
 
 const NAV: { title: string; items: NavItem[] }[] = [
   { title: "Overview", items: [{ href: "/admin/", label: "Dashboard", icon: LayoutDashboard }, { href: "/admin/analytics/", label: "Community analytics", icon: BarChart3 }] },
@@ -57,6 +57,15 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/admin/events/import/", label: "Event import", icon: FileInput, badge: "eventImports" },
       { href: "/admin/events/categories/", label: "Event categories", icon: CalendarCog },
       { href: "/admin/specials/", label: "Specials", icon: BadgePercent, badge: "specials" },
+    ],
+  },
+  {
+    title: "Dining Guide",
+    items: [
+      { href: "/admin/dining/", label: "Dining overview", icon: UtensilsCrossed, badge: "dining" },
+      { href: "/admin/dining/restaurants/", label: "Restaurants & hours", icon: Store },
+      { href: "/admin/dining/promotions/", label: "Kids Eat Free & deals", icon: BadgePercent },
+      { href: "/admin/dining/import/", label: "Restaurant import", icon: FileInput },
     ],
   },
   {

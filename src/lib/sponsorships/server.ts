@@ -31,8 +31,17 @@ export const RESOURCE_DEFAULTS: ResourceDefault[] = [
   { key: "garage-sales", name: "Garage Sale Map", path: "/garage-sales/", periodType: "seasonal", seasonStart: "04-01", seasonEnd: "10-31", ctaHeadline: "Sponsor the Garage Sale Map", ctaDescription: "Help neighbors find great deals all season long, and put your business in front of local shoppers." },
   { key: "food-trucks", name: "Food Truck Tracker", path: "/food-trucks/", periodType: "year_round", ctaHeadline: "Sponsor the Food Truck Tracker", ctaDescription: "Support local food trucks and reach hungry neighbors across Tuscarawas County." },
   { key: "things-to-do", name: "Things to Do", path: "/things-to-do/", periodType: "year_round", ctaHeadline: "Sponsor Things to Do", ctaDescription: "Help residents and visitors discover the best of Tuscarawas County." },
-  { key: "kids-eat-free", name: "Kids Eat Free Guide", path: null, periodType: "year_round", ctaHeadline: "Sponsor the Kids Eat Free Guide", ctaDescription: "Help local families find kids-eat-free deals every week." },
-  { key: "restaurant-decider", name: "Restaurant Decider", path: null, periodType: "year_round", ctaHeadline: "Sponsor the Restaurant Decider", ctaDescription: "Help hungry neighbors decide where to eat tonight." },
+  {
+    key: "dining-guide", name: "T County Dining Guide", path: "/guides/dining/", periodType: "year_round", ctaHeadline: "Sponsor the T County Dining Guide",
+    ctaDescription: "Help neighbors discover local restaurants, deals and family-friendly dining across Tuscarawas County.",
+    levels: [
+      ...STANDARD_LEVELS,
+      { name: "Sponsored Restaurant Spotlight", displayStyle: "supporting", publicLabel: "Sponsored Restaurant Spotlight", maxSponsors: 1, showDescription: true },
+    ],
+  },
+  { key: "kids-eat-free", name: "Kids Eat Free Guide", path: "/guides/dining/kids-eat-free/", periodType: "year_round", ctaHeadline: "Sponsor Kids Eat Free", ctaDescription: "Help local families find free and discounted kids meals every week. A great fit for pediatric dentists, family services and kid-friendly businesses." },
+  { key: "restaurant-decider", name: "Where Should We Eat? (restaurant picker)", path: "/guides/dining/where-to-eat/", periodType: "year_round", ctaHeadline: "Sponsor “Where Should We Eat?”", ctaDescription: "Help hungry neighbors decide where to eat tonight. Sponsors never influence which restaurant is picked." },
+  { key: "dining-deals", name: "Local Dining Deals", path: "/guides/dining/deals/", periodType: "year_round", ctaHeadline: "Sponsor Local Dining Deals", ctaDescription: "Help residents find the best local dining deals all week long." },
   { key: "summer-festivals", name: "Summer Festival Guide", path: null, periodType: "seasonal", seasonStart: "05-15", seasonEnd: "09-15", ctaHeadline: "Sponsor the Summer Festival Guide", ctaDescription: "Help families make the most of festival season in Tuscarawas County." },
   { key: "trick-or-treat", name: "Halloween Trick-or-Treat Guide", path: null, periodType: "seasonal", seasonStart: "10-01", seasonEnd: "11-01", ctaHeadline: "Sponsor the Trick-or-Treat Guide", ctaDescription: "Help families find trick-or-treat times and events across the county." },
   { key: "fourth-of-july", name: "Fourth of July Guide", path: null, periodType: "seasonal", seasonStart: "06-15", seasonEnd: "07-10", ctaHeadline: "Sponsor the Fourth of July Guide", ctaDescription: "Help neighbors find fireworks, parades and celebrations." },
@@ -61,6 +70,10 @@ export async function ensureSponsorshipSetup() {
         },
       });
     } catch (e) { if ((e as { code?: string }).code !== "P2002") throw e; }
+  }
+  // Planned resources whose page now exists: fill in the path once (never overrides a path an admin set).
+  for (const r of RESOURCE_DEFAULTS) {
+    if (r.path && existing.has(r.key)) await db.sponsorshipResource.updateMany({ where: { key: r.key, path: null }, data: { path: r.path, name: r.name } });
   }
   const marker = await db.setting.findUnique({ where: { key: SETUP_MARKER } });
   if (!marker) {

@@ -134,6 +134,17 @@ async function main() {
       }
     }
   }
+  // One-time (marker "menuDiningGuide"): "Dining Guide" in the phone menu and footer. Later edits in Admin → Menus win.
+  if (!(await db.setting.findUnique({ where: { key: "menuDiningGuide" } }))) {
+    for (const location of ["MOBILE", "FOOTER"] as const) {
+      if (!(await db.menuItem.findFirst({ where: { location, href: { in: ["/guides/dining/", "/guides/"] } } }))) {
+        const last = await db.menuItem.aggregate({ where: { location }, _max: { sortOrder: true } });
+        await db.menuItem.create({ data: { location, label: "Dining Guide", href: "/guides/dining/", sortOrder: (last._max.sortOrder ?? 0) + 1 } });
+      }
+    }
+    await db.setting.create({ data: { key: "menuDiningGuide", value: { at: new Date().toISOString() } } });
+    console.log("[menus] Dining Guide link added");
+  }
   // One-time (marker "menuNewsletterSubscribe"): "Newsletter" → /subscribe/ in the phone menu and footer.
   await runNewsletterMenuMigration(db);
   // One-time (marker "menuGetListed"): the seeded "Memberships" link (/memberships/, URL unchanged) → "Get Listed".

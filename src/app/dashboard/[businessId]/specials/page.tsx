@@ -27,7 +27,7 @@ export default async function SpecialsPage({ params, searchParams }: { params: P
   const { entitlements } = await getBusinessEntitlements(business.id);
   const entitled = entitlements.promotions;
   const promos = await db.promotion.findMany({
-    where: { businessId: business.id, deletedAt: null },
+    where: { businessId: business.id, deletedAt: null, diningCategory: null },
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { redemptions: true } } },
   });

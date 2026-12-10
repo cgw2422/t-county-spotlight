@@ -42,7 +42,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
     showAnalytics ? db.businessFollow.count({ where: { businessId: business.id } }) : Promise.resolve(0),
     showAnalytics ? db.savedItem.count({ where: { type: "BUSINESS", targetId: business.id } }) : Promise.resolve(0),
     db.event.count({ where: { businessId: business.id, status: "PENDING", deletedAt: null } }),
-    db.promotion.count({ where: { businessId: business.id, status: "PENDING", deletedAt: null } }),
+    db.promotion.count({ where: { businessId: business.id, status: "PENDING", deletedAt: null, diningCategory: null } }),
     db.businessUpdate.count({ where: { businessId: business.id, status: "PENDING" } }),
     showAnalytics ? db.engagementEvent.groupBy({ by: ["type"], where: { businessId: business.id, createdAt: { gte: since } }, _count: { _all: true } }) : Promise.resolve([]),
     countListingEvents(business.id),

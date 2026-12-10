@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     getSettings(),
     db.businessApplication.count({ where: { status: "PENDING" } }),
     db.event.count({ where: { status: "PENDING", deletedAt: null } }),
-    db.promotion.count({ where: { status: "PENDING", deletedAt: null } }),
+    db.promotion.count({ where: { status: "PENDING", deletedAt: null, diningCategory: null } }),
     db.businessUpdate.count({ where: { status: "PENDING" } }),
     db.article.count({ where: { status: "PENDING", deletedAt: null } }),
     db.job.count({ where: { status: "PENDING", deletedAt: null } }),
@@ -25,6 +25,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const garageSales = await db.garageSale.count({ where: { status: "PENDING" } });
   const eventImports = await db.eventImportItem.count({ where: { status: "PENDING" } });
   const suggestions = await db.communitySuggestion.count({ where: { status: "PENDING" } });
+  // Dining Guide: offers waiting for approval, import candidates, public suggestions and offer reports.
+  const dining = await Promise.all([
+    db.promotion.count({ where: { status: "PENDING", deletedAt: null, diningCategory: { not: null } } }),
+    db.diningImportCandidate.count({ where: { status: "pending" } }),
+    db.diningSubmission.count({ where: { status: "open" } }),
+    db.diningReport.count({ where: { status: "open" } }),
+  ]).then((n) => n.reduce((a, b) => a + b, 0));
   // New "Recommend a Business" submissions awaiting review (own badge; not part of the submissions queue).
   const businessLeads = await db.businessLead.count({ where: { status: "NEW" } });
   // Community submissions queue badge: everything awaiting review (see /admin/submissions/).
@@ -36,7 +43,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       siteName={settings.siteName}
       logoUrl={brand.logoWhiteSmall}
       logoOnDark
-      counts={{ applications, events, eventImports, specials, updates, articles, jobs, organizations, submissions, garageSales, suggestions, businessLeads }}
+      counts={{ dining, applications, events, eventImports, specials, updates, articles, jobs, organizations, submissions, garageSales, suggestions, businessLeads }}
     >
       {children}
       <Toaster />

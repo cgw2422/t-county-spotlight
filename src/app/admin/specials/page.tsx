@@ -32,6 +32,7 @@ export default async function SpecialsPage({ searchParams }: { searchParams: Pro
   const now = new Date();
   const where: Prisma.PromotionWhereInput = {
     deletedAt: null,
+    diningCategory: null, // Dining Guide offers are managed under Admin → Dining Guide
     ...(EFFECTIVE[status] ? EFFECTIVE[status](now) : {}),
     ...(q ? { AND: [{ OR: [{ title: { contains: q, mode: "insensitive" } }, { business: { name: { contains: q, mode: "insensitive" } } }] }] } : {}),
   };

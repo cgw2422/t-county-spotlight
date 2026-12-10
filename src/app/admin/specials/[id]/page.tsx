@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Check, X, EyeOff, ExternalLink, Trash2 } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -20,6 +20,7 @@ export default async function EditSpecialPage({ params, searchParams }: { params
   const { created } = await searchParams;
   const p = await db.promotion.findUnique({ where: { id }, include: { business: { select: { id: true, name: true, city: true } }, _count: { select: { redemptions: true } } } });
   if (!p || p.deletedAt) notFound();
+  if (p.diningCategory) redirect(`/admin/dining/promotions/${p.id}/`);
   const eff = promotionStatus(p);
   const lastRedeemed = p._count.redemptions ? await db.promotionRedemption.findFirst({ where: { promotionId: p.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }) : null;
   return (

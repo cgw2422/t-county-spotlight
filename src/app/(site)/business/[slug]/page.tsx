@@ -38,6 +38,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getRecommendationState } from "@/lib/recommendations";
 import { visibleRecommendationCount } from "@/lib/recommendations-shared";
 import { RecommendButton } from "@/components/public/recommend-button";
+import { DiningHoursCard, DiningOffersSection, loadProfileDining } from "@/components/dining/profile-dining";
 
 export const dynamic = "force-dynamic";
 
@@ -125,7 +126,7 @@ export default async function BusinessPage({ params }: Props) {
     getPulseRecommendation(b.id),
     getRecommendationState(viewer?.id, b.id),
   ]);
-  const opening = await getCurrentOpeningForBusiness(b.id);
+  const [opening, dining] = await Promise.all([getCurrentOpeningForBusiness(b.id), loadProfileDining(b.id, now)]);
   const openingKind = opening && isOpeningKind(opening.kind) ? opening.kind : null;
   // Membership limits: gallery shows only what the plan allows (nothing is deleted); Premium-only sections are hidden otherwise.
   const photos = publicGalleryPhotos(b.photos, entitlements.maxPhotos);
@@ -284,6 +285,9 @@ export default async function BusinessPage({ params }: Props) {
               </section>
             )}
 
+            {dining && <TrackView type="view_dining" targetType="DINING" targetId="profile" />}
+            {dining && <DiningOffersSection data={dining} />}
+
             {specials.length > 0 && (
               <section aria-labelledby="specials-title">
                 <h2 id="specials-title" className="section-title">Current specials</h2>
@@ -323,7 +327,8 @@ export default async function BusinessPage({ params }: Props) {
           </div>
 
           <aside className="order-first space-y-6 lg:order-none lg:sticky lg:top-24 lg:self-start" aria-label="Business details">
-            {hours.length > 0 && (
+            {dining && <DiningHoursCard data={dining} />}
+            {hours.length > 0 && !(dining && (dining.display.fresh && dining.display.week.length || dining.d.operatingStatus === "temporarily_closed" || dining.d.operatingStatus === "permanently_closed")) && (
               <section aria-labelledby="hours-title" className="card p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h2 id="hours-title" className="font-semibold text-navy-900">Hours</h2>
@@ -381,6 +386,9 @@ export default async function BusinessPage({ params }: Props) {
                 <p className="mt-1">Claim your listing to update details, post specials and share announcements.</p>
                 <Link href={`/list-your-business/?claim=${encodeURIComponent(b.slug)}`} rel="nofollow" className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-700 hover:underline">Claim This Business →</Link>
               </div>
+            )}
+            {importSource === "Google Maps (via Apify)" && (
+              <p className="px-1 text-xs text-slate-500">Basic listing information was gathered from public Google Maps data and may be out of date until the business claims this listing.</p>
             )}
             {importSource === "OpenStreetMap" && (
               <p className="px-1 text-xs text-slate-500">

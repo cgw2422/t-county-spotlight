@@ -357,7 +357,7 @@ export async function saveSpecialAction(_p: FormState, fd: FormData): Promise<Fo
   const { entitlements } = await getBusinessEntitlements(business.id);
   if (!entitlements.promotions) return { values: echoValues(fd), error: "Specials are part of a paid membership." };
   const promotionId = opt(fd, "promotionId", 40);
-  const existing = promotionId ? await db.promotion.findFirst({ where: { id: promotionId, businessId: business.id, deletedAt: null } }) : null;
+  const existing = promotionId ? await db.promotion.findFirst({ where: { id: promotionId, businessId: business.id, deletedAt: null, diningCategory: null } }) : null;
   if (promotionId && !existing) return { values: echoValues(fd), error: "Special not found." };
   if (existing && !["DRAFT", "PENDING", "REJECTED"].includes(existing.status)) return { values: echoValues(fd), error: "This special is already approved. End it and create a new one to make changes." };
 
@@ -401,7 +401,7 @@ export async function saveSpecialAction(_p: FormState, fd: FormData): Promise<Fo
 
 export async function endSpecialAction(fd: FormData) {
   const { user, business } = await access(fd);
-  const p = await db.promotion.findFirst({ where: { id: str(fd, "promotionId"), businessId: business.id, deletedAt: null } });
+  const p = await db.promotion.findFirst({ where: { id: str(fd, "promotionId"), businessId: business.id, deletedAt: null, diningCategory: null } });
   if (p) {
     if (["DRAFT", "PENDING", "REJECTED"].includes(p.status)) await db.promotion.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
     else await db.promotion.update({ where: { id: p.id }, data: { status: "UNPUBLISHED" } });

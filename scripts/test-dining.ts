@@ -320,6 +320,36 @@ async function main() {
     assert.equal(N.matchBusiness({ name: "Brand New Grill", address: "1 Elm", city: "Zoar", phone: null, googlePlaceId: null }, ex).type, "new");
   });
 
+  // ───────────── picker request + offer views ─────────────
+  const Q = await import("@/lib/dining/picker-query");
+  const V = await import("@/lib/dining/offer-views");
+  await test("picker request: times, near-me rounding, unsafe input ignored, Surprise Me ignores filters", () => {
+    const base = Q.readPickBody({ meal: "dinner", cuisine: "Pizza", location: "near", lat: 40.523456, lng: -81.476543, miles: 500, when: "later", time: "18:30", budget: 2, features: ["kef", "bogus"], seen: ["abc12345", "<script>"] }, now, 10);
+    assert.equal(base.error, undefined);
+    assert.deepEqual(base.query.location, { type: "near", lat: 40.52, lng: -81.48, miles: 50 });
+    assert.deepEqual(base.query.at, { date: "2026-12-10", minutes: 18 * 60 + 30 });
+    assert.equal(base.query.cuisine, "pizza"); assert.equal(base.query.budget, 2);
+    assert.deepEqual(base.query.features, ["kef"]); assert.deepEqual(base.seen, ["abc12345"]);
+    assert.match(Q.readPickBody({ when: "later", time: "09:00" }, now).error ?? "", /already passed/);
+    assert.deepEqual(Q.readPickBody({ when: "tomorrow", meal: "breakfast" }, now).query.at, { date: "2026-12-11", minutes: 8 * 60 + 30 });
+    assert.match(Q.readPickBody({ when: "date", date: "2026-12-01", time: "12:00" }, now).error ?? "", /hasn't passed/);
+    const sur = Q.readPickBody({ mode: "surprise", meal: "dinner", cuisine: "pizza", budget: 3, features: ["kef"], when: "tomorrow" }, now);
+    assert.equal(sur.query.meal, "any"); assert.equal(sur.query.cuisine, "any"); assert.equal(sur.query.budget, null);
+    assert.deepEqual(sur.query.features, []); assert.deepEqual(sur.query.at, { date: "2026-12-10", minutes: 12 * 60 }, "Surprise Me is always right now");
+  });
+
+  await test("offer views: today, weekday, weekend, all; time-of-day overlap incl. past midnight", () => {
+    assert.deepEqual(V.viewDates("today", now), ["2026-12-10"]);
+    assert.deepEqual(V.viewDates("Thu", now), ["2026-12-10"]);
+    assert.deepEqual(V.viewDates("Mon", now), ["2026-12-14"]);
+    assert.deepEqual(V.viewDates("weekend", now), ["2026-12-11", "2026-12-12", "2026-12-13"]);
+    assert.equal(V.viewDates("all", now), null);
+    assert.ok(V.overlapsRange(null, "dinner"), "no window = all day");
+    assert.ok(V.overlapsRange({ start: "16:00", end: "20:00" }, "dinner"));
+    assert.ok(!V.overlapsRange({ start: "07:00", end: "10:00" }, "dinner"));
+    assert.ok(V.overlapsRange({ start: "22:00", end: "01:00" }, "late"));
+  });
+
   // ───────────── database ─────────────
   const { db } = await import("@/lib/db");
   const IS = await import("@/lib/dining/import-server");
@@ -402,6 +432,40 @@ async function main() {
       const r = await IS.stageRecords(run.id, recs, { refresh: false });
       assert.equal(r.staged, 2);
       assert.match(r.skipped[0].reason, /Rated 2.9 from 80 reviews/);
+    });
+
+    await test("guide: verified hours + verified offer are public; unverified offers, other days and closed days are not", async () => {
+      const S = await import("@/lib/dining/server");
+      const NL = await import("@/lib/dining/newsletter");
+      const b = await db.business.create({
+        data: {
+          slug: `${TAG}-guide`, name: `${TAG} Guide Diner`, city: "New Philadelphia", status: "PUBLISHED", latitude: 40.49, longitude: -81.44,
+          dining: { create: { cuisines: ["american"], schedule: JSON.parse(JSON.stringify(week({ Thu: day("open", [["07:00", "20:00"]]), Fri: day("closed") }))), hoursVerifiedAt: new Date("2026-12-01T12:00:00Z"), operatingStatus: "operational" } },
+        },
+      });
+      const mk = (title: string, extra: Record<string, unknown>) => db.promotion.create({ data: {
+        businessId: b.id, slug: `${TAG}-${title.toLowerCase().replace(/\W+/g, "-")}`, title, status: "APPROVED", startsAt: new Date("2026-11-01T05:00:00Z"),
+        diningCategory: "kids_eat_free", isFree: true, recurring: true, daysOfWeek: ["Thu", "Fri"], minAge: 0, maxAge: 12, adultPurchaseRequired: true, kidsPerAdult: 1,
+        serviceRestriction: "dine_in_only", verificationStatus: "verified", lastVerifiedAt: new Date("2026-12-05T12:00:00Z"), ...extra,
+      } });
+      await mk("Verified KEF", {});
+      await mk("Unverified KEF", { verificationStatus: "unverified", lastVerifiedAt: null });
+      S.clearRestaurantCache();
+      const thu = (await S.offersFor(["kids_eat_free"], "2026-12-10", now)).filter((i) => i.restaurant.id === b.id);
+      assert.deepEqual(thu.map((i) => i.offer.title), ["Verified KEF"]);
+      assert.ok(thu[0].offer.conditions.some((c) => /12/.test(c)), "age condition listed");
+      assert.ok(thu[0].offer.conditions.some((c) => /adult/i.test(c)), "adult purchase listed");
+      assert.equal((await S.offersFor(["kids_eat_free"], "2026-12-11", now)).filter((i) => i.restaurant.id === b.id).length, 0, "closed all day Friday");
+      const pub = thu[0].restaurant as unknown as Record<string, unknown>;
+      assert.ok(!("rating" in pub) && !("reviewCount" in pub), "no Google rating/reviews in public data");
+      const sections = await NL.newsletterSections(now);
+      assert.ok(sections.find((x) => x.key.includes("kef"))?.items.some((i) => i.offer === "Verified KEF"));
+      await db.promotion.update({ where: { slug: `${TAG}-verified-kef` }, data: { lastVerifiedAt: new Date("2026-10-01T12:00:00Z") } });
+      const m = await S.runDiningMaintenance(now);
+      assert.ok(m.overdue >= 1, "overdue recurring offer flagged");
+      assert.equal((await db.promotion.findUniqueOrThrow({ where: { slug: `${TAG}-verified-kef` } })).verificationStatus, "needs_reverification");
+      assert.equal((await S.offersFor(["kids_eat_free"], "2026-12-10", now)).filter((i) => i.restaurant.id === b.id).length, 0, "overdue offers drop out");
+      await db.promotion.deleteMany({ where: { businessId: b.id } });
     });
 
     await test("apify: estimate first, nothing runs before approval; spending cap sent; failures stage nothing", async () => {

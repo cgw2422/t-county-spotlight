@@ -80,7 +80,7 @@ export type PublicRestaurant = {
   image: { url: string; alt: string; focus: string } | null; logoUrl: string | null;
   cuisines: string[]; type: string | null; price: string | null; priceSymbol: string | null; summary: string | null; popularItems: string[];
   hoursLabel: string | null; isOpen: boolean | null; week: { days: string; hours: string }[]; special: string[];
-  hoursVerified: string | null; distance: number | null; locallyOwned: boolean | null;
+  hoursVerified: string | null; distance: number | null; locallyOwned: boolean | null; lat: number | null; lng: number | null;
   features: string[];
   kids: PublicOffer[]; specials: PublicOffer[];
 };
@@ -122,6 +122,7 @@ export function toPublic(r: LoadedRestaurant, s: DiningSettings, at: NyMoment | 
     hoursVerified: hd.fresh ? fmtDay(d.hoursVerifiedAt) : null,
     distance: from && b.latitude != null && b.longitude != null ? Math.round(milesBetween(from, { lat: b.latitude, lng: b.longitude }) * 10) / 10 : null,
     locallyOwned: d.locallyOwned, features,
+    lat: b.latitude != null ? Math.round(b.latitude * 1e4) / 1e4 : null, lng: b.longitude != null ? Math.round(b.longitude * 1e4) / 1e4 : null,
     kids: offers.filter((p) => p.diningCategory === "kids_eat_free" || p.diningCategory === "kids_discount").map(publicOffer),
     specials: offers.filter((p) => p.diningCategory !== "kids_eat_free" && p.diningCategory !== "kids_discount").map(publicOffer),
   };
@@ -148,7 +149,7 @@ export async function communityOptions() {
 
 // ───────────── offers listing (Kids Eat Free, Deals) ─────────────
 
-export type OfferWithRestaurant = { offer: PublicOffer; restaurant: PublicRestaurant; validDays: string[] };
+export type OfferWithRestaurant = { offer: PublicOffer; restaurant: PublicRestaurant; validDays: string[]; window: { start: string; end: string } | null; isFree: boolean | null };
 
 /**
  * Verified, active offers of the given categories valid on `date` (or on any day when `date` is null), with their
@@ -169,7 +170,7 @@ export async function offersFor(cats: string[], date: string | null, now = new D
         if (!usableOn(p, date, s.reverifyDays, now)) continue;
         if (closedAllDay(r, date, s, now)) continue;
       } else if (st !== "active") continue;
-      out.push({ offer: publicOffer(p), restaurant: toPublic(r, s, null, null, now), validDays: p.daysOfWeek });
+      out.push({ offer: publicOffer(p), restaurant: toPublic(r, s, null, null, now), validDays: p.daysOfWeek, window: p.startTime && p.endTime ? { start: p.startTime, end: p.endTime } : null, isFree: p.isFree });
     }
   }
   return out.sort((a, b) => a.restaurant.name.localeCompare(b.restaurant.name));

@@ -49,7 +49,7 @@ export default async function AdminDashboard() {
     db.event.count({ where: upcomingEventWhere(now) }),
     db.event.count({ where: { status: "PENDING", deletedAt: null } }),
     db.promotion.count({ where: await publicPromotionWhere(now) }),
-    db.promotion.count({ where: { status: "PENDING", deletedAt: null } }),
+    db.promotion.count({ where: { status: "PENDING", deletedAt: null, diningCategory: null } }),
     db.user.count({ where: { status: { not: "DELETED" } } }),
     db.subscription.count({ where: { ...activeSub, source: "stripe" } }),
     db.subscription.count({ where: { ...activeSub, source: "manual" } }),

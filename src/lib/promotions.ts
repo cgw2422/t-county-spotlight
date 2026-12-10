@@ -20,6 +20,8 @@ function liveStatusWhere(now: Date): Prisma.PromotionWhereInput {
   return {
     status: "APPROVED",
     deletedAt: null,
+    // Dining Guide offers have their own verified listings (src/lib/dining); they never appear as ordinary specials.
+    diningCategory: null,
     startsAt: { lte: now },
     OR: [{ endsAt: null }, { endsAt: { gte: now } }],
     business: { deletedAt: null, status: "PUBLISHED" },

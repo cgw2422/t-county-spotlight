@@ -19,7 +19,7 @@ export default async function EditSpecialPage({ params }: { params: Promise<{ bu
   const { business } = await requireBusinessAccess(businessId);
   const { entitlements } = await getBusinessEntitlements(business.id);
   if (!entitlements.promotions) return <Upsell businessId={business.id} feature="Specials and promotions" />;
-  const p = await db.promotion.findFirst({ where: { id: promotionId, businessId: business.id, deletedAt: null } });
+  const p = await db.promotion.findFirst({ where: { id: promotionId, businessId: business.id, deletedAt: null, diningCategory: null } });
   if (!p) notFound();
   const editable = ["DRAFT", "PENDING", "REJECTED"].includes(p.status);
   const settings = await getSettings();

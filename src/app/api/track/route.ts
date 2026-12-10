@@ -7,6 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { getCurrentUser } from "@/lib/auth";
 import { ALL_COUNTY, communitySlug } from "@/lib/my-t-county-shared";
 import { REGISTER_SOURCES } from "@/lib/resident-accounts";
+import { DINING_CLICKS, DINING_SECTIONS, isPromoCategory } from "@/lib/dining/shared";
 
 /**
  * Records real engagement (views + outbound clicks). Never stores raw IPs:
@@ -44,9 +45,21 @@ const ALLOWED = new Set([
   // T County Christmas Lights: guide views, tour opens and guide shares (no target); display views, directions and
   // shares (targetType "LIGHT_DISPLAY", targetId = a published display).
   "view_lights", "light_tour_open", "share_lights", "view_light_display", "click_light_directions", "share_light_display",
+  // T County Dining Guide (targetType "DINING"; aggregate only, never a location): section views, completed picks
+  // ("first" | "again" | "surprise"), the cuisine and community chosen for a pick, offer-category engagement, and
+  // outbound clicks on a restaurant (businessId + click kind).
+  "view_dining", "dining_pick", "dining_cuisine", "dining_community", "dining_offer", "dining_click",
 ]);
+const DINING_EVENTS: Record<string, (id: string) => boolean> = {
+  view_dining: (id) => (DINING_SECTIONS as readonly string[]).includes(id),
+  dining_pick: (id) => ["first", "again", "surprise"].includes(id),
+  dining_cuisine: (id) => /^[a-z0-9-]{1,40}$/.test(id),
+  dining_community: (id) => id === "anywhere" || id === "near-me" || communitySlug(id) === id,
+  dining_offer: (id) => isPromoCategory(id),
+  dining_click: (id) => (DINING_CLICKS as readonly string[]).includes(id),
+};
 const LIGHT_DISPLAY_EVENTS = new Set(["view_light_display", "click_light_directions", "share_light_display"]);
-const TARGET_TYPES = new Set(["BUSINESS", "EVENT", "PROMOTION", "ARTICLE", "JOB", "PULSE", "GARAGE_SALE", "COMMUNITY", "SEARCH", "EVENTS_VIEW", "COLLECTION", "VISIT", "PWA", "REGISTER", "LIGHT_DISPLAY"]);
+const TARGET_TYPES = new Set(["BUSINESS", "EVENT", "PROMOTION", "ARTICLE", "JOB", "PULSE", "GARAGE_SALE", "COMMUNITY", "SEARCH", "EVENTS_VIEW", "COLLECTION", "VISIT", "PWA", "REGISTER", "LIGHT_DISPLAY", "DINING"]);
 /** Small fixed vocabularies for aggregate targets. */
 const EVENTS_VIEWS = new Set(["all", "today", "tonight", "tomorrow", "weekend", "week", "month", "calendar", "range"]);
 const FIXED_TARGETS: Record<string, { targetType: string | null; ids: Set<string> | null }> = {
@@ -153,6 +166,14 @@ export async function POST(req: Request) {
     if (!LIGHT_DISPLAY_EVENTS.has(body.type) || body.targetType !== "LIGHT_DISPLAY" || !body.targetId || body.businessId) return new NextResponse(null, { status: 400 });
     const d = await db.lightDisplay.findFirst({ where: { id: body.targetId, status: "published" }, select: { id: true } });
     if (!d) return new NextResponse(null, { status: 204 });
+  }
+
+  // Dining Guide signals: fixed vocabularies; only outbound clicks name a business (which must have a dining profile).
+  if (body.type in DINING_EVENTS || body.targetType === "DINING") {
+    const ok = DINING_EVENTS[body.type];
+    if (!ok || body.targetType !== "DINING" || !body.targetId || !ok(body.targetId)) return new NextResponse(null, { status: 400 });
+    if ((body.type === "dining_click") !== !!body.businessId) return new NextResponse(null, { status: 400 });
+    if (body.businessId && !(await db.diningProfile.findUnique({ where: { businessId: body.businessId }, select: { id: true } }))) return new NextResponse(null, { status: 204 });
   }
 
   // Searches carry only a small number (result types with results) — never the query.

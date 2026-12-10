@@ -117,9 +117,9 @@ export const SIGNUP_NEUTRAL_MESSAGE =
   "Check your inbox! If this address isn't subscribed yet, we've sent a link to confirm your subscription. It expires in 48 hours.";
 
 /** Pages with their own resource-specific signup above the footer (the footer's general signup is hidden there). */
-export const RESOURCE_SIGNUP_PATHS = ["/lights/"];
+export const RESOURCE_SIGNUP_PATHS = ["/lights/", "/guides/dining/", "/guides/dining/where-to-eat/", "/guides/dining/kids-eat-free/", "/guides/dining/deals/", "/guides/dining/restaurants/"];
 
-export const SIGNUP_SOURCES = ["homepage", "footer", "article", "event", "pwa", "newsletter_page", "subscribe_page", "account", "admin_invite", "register", "business_application", "lights"] as const;
+export const SIGNUP_SOURCES = ["homepage", "footer", "article", "event", "pwa", "newsletter_page", "subscribe_page", "account", "admin_invite", "register", "business_application", "lights", "dining"] as const;
 export type SignupSource = (typeof SIGNUP_SOURCES)[number];
 /** Sources the public signup form accepts ("register" is only set by the account registration form). */
 export const PUBLIC_SIGNUP_SOURCES = SIGNUP_SOURCES.filter((s) => s !== "admin_invite" && s !== "register" && s !== "business_application");
@@ -141,6 +141,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   register: "Account registration",
   business_application: "Business application",
   lights: "Christmas Lights guide",
+  dining: "Dining Guide",
 };
 
 export const TOPICS = [
@@ -169,7 +170,7 @@ export const THANKS_PATH = "/newsletter/thanks/";
  * Native signup form placements (sent to beehiiv as utm_campaign). The browser
  * sends one of these; the server re-checks it against this list.
  */
-export const SIGNUP_PLACEMENTS = ["subscribe_page", "homepage_hero", "homepage", "newsletter_page", "newsletter_issue", "footer", "article", "event", "explore", "account", "lights"] as const;
+export const SIGNUP_PLACEMENTS = ["subscribe_page", "homepage_hero", "homepage", "newsletter_page", "newsletter_issue", "footer", "article", "event", "explore", "account", "lights", "dining"] as const;
 export type SignupPlacement = (typeof SIGNUP_PLACEMENTS)[number];
 
 /**
